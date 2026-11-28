@@ -1,4 +1,4 @@
-"""Remove only an owned loop image after verifying its external evidence bundle.
+"""Close the owned loop filesystem while retaining its backing and evidence.
 
 Call from the original checkout. Every .local member must match the complete,
 verified lossless bundle before the measured filesystem can be unmounted.
@@ -242,10 +242,9 @@ def main():
                 and (image.stat().st_dev, image.stat().st_ino, image.stat().st_uid)
                 == (initial_image.st_dev, initial_image.st_ino, initial_image.st_uid)
                 and image.stat().st_size == record['initial_image_bytes']
-                and digest(bundle) == record['bundle_sha256'], 'owned image or external evidence changed before removal')
-        image.unlink()
-        record.update(status='PASS', image_removed=True, retained_bundle_bytes=bundle.stat().st_size,
-                      scope='Every completed .local member is preserved byte-for-byte in the verified external bundle; only the owned ephemeral image was removed.')
+                and digest(bundle) == record['bundle_sha256'], 'owned image or external evidence changed after closure')
+        record.update(status='PASS', image_removed=False, image_unmounted=True, retained_bundle_bytes=bundle.stat().st_size,
+                      scope='Byte-exact local bundle and backing both retained through upload. Off-host custody requires separate artifact readback.')
     except BaseException as error:
         record.update(status='FAIL', error=type(error).__name__ + ': ' + str(error), image_removed=not image.exists())
         raise

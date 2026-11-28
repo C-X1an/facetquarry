@@ -6,8 +6,12 @@ booleans alone cannot establish review, resource or manual qualification.
 """
 from __future__ import annotations
 import hashlib
+import io
 import json
+import math
 from pathlib import Path
+import re
+import tarfile
 from common import ROOT,source_hash
 import reference_qualification
 
@@ -21,11 +25,188 @@ GATE_KINDS = {
     'resource_inventory_complete': 'resource',
 }
 SUMMARY_KINDS = {'oracle_summary', 'mutation_summary', 'benchmark_coverage',
-                 'fresh_checkout', 'review', 'resource', 'manual', 'toolchain', 'export_audit'}
+                 'fresh_checkout', 'review', 'resource', 'manual', 'toolchain', 'export_audit',
+                 'go_tests', 'race_tests', 'cli_tests', 'offline_demo', 'browser_review',
+                 'fuzz_campaign', 'integrity_controls'}
+
+ENGINE = 'facetquarry/internal/engine'
+STRICT = 'facetquarry/internal/strictjson'
+CLI = 'facetquarry/cmd/facetquarry'
+GO_CASES = {
+    'AC-001': {(ENGINE, 'TestMalformedCorpus')},
+    'AC-003': {(ENGINE, 'TestGraphDeterminismAndBounds')},
+    'AC-004': {(ENGINE, 'TestPlannerBoundary'), (ENGINE, 'TestExactAndTies')},
+    'AC-005': {(ENGINE, 'TestAcceptanceScopePoisonedForeignPayloads'), (ENGINE, 'TestAcceptanceScopeForeignReadSentinel')},
+    'AC-006': {(ENGINE, 'TestBudget'), (ENGINE, 'TestPostfilterShortfall')},
+    'AC-007': {(ENGINE, 'TestBudget')},
+    'AC-008': {(ENGINE, 'TestInputOwnershipAndConcurrentReaders'), (ENGINE, 'TestAcceptanceLoadedOwnershipAnd16Readers')},
+    'AC-009': {(ENGINE, 'TestSnapshotValidation'), (ENGINE, 'TestSnapshotHeaderAndSemanticBoundaries')},
+    'AC-010': {(ENGINE, 'TestMidWorkCancellation'), (ENGINE, 'TestCancellationAndBuildBudget'), (ENGINE, 'TestSaveNeverClobbers')},
+    'AC-011': {(ENGINE, 'TestStrictQuery'), (STRICT, 'TestAmbiguityAndLimits')},
+}
+OBLIGATIONS = {key: {'race_tests' if key in ('AC-005', 'AC-008') else 'go_tests'} for key in GO_CASES}
+OBLIGATIONS.update({
+    'AC-002': {'oracle_summary'}, 'AC-005': {'race_tests', 'mutation_summary', 'cli_tests'},
+    'AC-007': {'go_tests', 'mutation_summary'}, 'AC-012': {'cli_tests'},
+    'AC-013': {'offline_demo', 'browser_review'}, 'AC-014': {'mutation_summary'}, 'AC-015': {'fuzz_campaign'},
+    'AC-016': {'benchmark_coverage'}, 'AC-017': {'benchmark_coverage'}, 'AC-018': {'export_audit'},
+    'AC-019': {'fresh_checkout'}, 'AC-020': {'resource'}, 'AC-021': {'review'}, 'AC-022': {'manual'},
+    'AC-023': {'offline_demo'}, 'AC-024': {'integrity_controls'},
+})
 
 
 def nonempty(value) -> bool:
     return isinstance(value, str) and bool(value.strip())
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def artifact(ref, root):
+    return reference_qualification.decoded_ref(ref, root)
+
+
+def recorded_command(record, root, identity):
+    cmd = json.loads(artifact(record['receipt'], root))
+    require(not validate_record(cmd, 'command', identity) and cmd.get('git_status') == ''
+            and re.fullmatch('[0-9a-f]{40}', cmd.get('commit', '')) is not None,
+            'successful committed command receipt missing')
+    if 'commit' in record:
+        require(cmd['commit'] == record['commit'], 'command belongs to another commit')
+    streams = [artifact(record[name], root) for name in ('stdout', 'stderr')]
+    require(all(hashlib.sha256(raw).hexdigest() == cmd[name + '_sha256']
+                for raw, name in zip(streams, ('stdout', 'stderr'), strict=True)), 'command stream differs from its receipt')
+    return cmd, *streams
+
+
+def test_observations(record, kind, identity, root):
+    cmd, stdout, stderr = recorded_command(record, root, identity)
+    executable, *args = cmd['command']
+    tool = Path(executable).name.removesuffix('.exe')
+    if kind in ('go_tests', 'race_tests', 'fuzz_campaign'):
+        env = cmd.get('environment', {})
+        require(env.get('system') == 'Linux' and env.get('versions', {}).get('go') == 'go version go1.27.3 linux/amd64'
+                and tool == 'go', 'pinned Linux Go command required')
+    if kind in ('go_tests', 'race_tests'):
+        expected = ['test', '-json', '-count=1', './...']
+        if kind == 'race_tests':
+            expected.insert(1, '-race')
+        require(args == expected, 'full recorded Go test invocation differs')
+        require(not stderr.strip(), 'Go test stderr is not empty')
+        rows = [json.loads(row) for row in stdout.splitlines() if row.strip()]
+        packages = {row.get('Package') for row in rows if row.get('Action') == 'pass' and not row.get('Test')}
+        require(packages == {ENGINE, STRICT, CLI, 'facetquarry/cmd/fqbench'}
+                and not any(row.get('Action') in ('fail', 'build-fail') for row in rows), 'full Go package evidence differs')
+        return {(row.get('Package'), row.get('Test')) for row in rows
+                if row.get('Action') == 'pass' and row.get('Test')}
+    if kind == 'cli_tests':
+        require(tool in ('python', 'python3') and args in (
+            ['-B', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_cli.py', '-v'],
+            ['-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_cli.py', '-v']), 'CLI integration invocation differs')
+        require(re.search(rb'^test_lifecycle_and_host_scope \([^)]+\) \.\.\. ok\r?$', stderr, re.M) is not None,
+                'actual CLI lifecycle and scope test did not pass')
+        return set()
+    if kind == 'fuzz_campaign':
+        target = record['target']
+        require(target in ('FuzzQuery', 'FuzzSnapshot') and args == ['test', './internal/engine', '-run', '^$',
+                '-fuzz', '^' + target + '$', '-fuzztime', '30s', '-parallel', '2'], 'fuzz invocation differs')
+        elapsed = re.findall(rb'^ok\s+facetquarry/internal/engine\s+([\d.]+)s\r?$', stdout, re.M)
+        executions = re.findall(rb'fuzz: elapsed: (\d+)s, execs: (\d+)', stdout)
+        require(len(elapsed) == 1 and float(elapsed[0]) >= 30 and bool(executions)
+                and int(executions[-1][0]) >= 30 and int(executions[-1][1]) > 0, 'recorded fuzz coverage is short')
+        index = json.loads(artifact(record['corpus'], root))
+        require(index.get('source') == identity and index.get('target') == target and index.get('run_id') == cmd.get('run_id')
+                and index.get('status') == 'COMPLETE' and isinstance(index.get('members'), list)
+                and re.fullmatch('[0-9a-f]{64}', index.get('archive_sha256', '')) is not None, 'retained fuzz corpus index differs')
+        payload = artifact(index['archive'], root)
+        require(hashlib.sha256(payload).hexdigest() == index['archive_sha256'], 'retained fuzz archive differs')
+        with tarfile.open(fileobj=io.BytesIO(payload), mode='r:') as archive:
+            expected = {row['path']: row for row in index['members']}
+            files = archive.getmembers()
+            require(len(files) == len(expected) == len(index['members']) and {row.name for row in files} == expected.keys(),
+                    'retained corpus membership differs')
+            for member in files:
+                fact = expected[member.name]
+                require(member.isfile() and member.size == fact['bytes'] and member.size > 0, 'retained corpus member differs')
+                with archive.extractfile(member) as stream:
+                    require(hashlib.file_digest(stream, 'sha256').hexdigest() == fact['sha256'], 'retained corpus digest differs')
+        return {target}
+    if kind == 'offline_demo':
+        require(tool in ('python', 'python3') and args in (['scripts/demo.py'], ['-B', 'scripts/demo.py']), 'actual inspector invocation differs')
+        demo = json.loads(stdout)
+        trace = json.loads(artifact(record['trace'], root))
+        page = artifact(record['html'], root)
+        deps = json.loads(artifact(record['dependency_observation'], root))
+        require(demo['cases'] == len(trace['cases']) == 6 and trace['source'] == identity and identity.encode() in page and page.count(b'<section id="case-') == 6,
+                'offline inspector evidence differs')
+        require(b"default-src 'none'" in page and not re.search(rb'<script\b|\b(?:src|href)\s*=\s*"(?:https?:|//)', page, re.I),
+                'inspector requires external script or assets')
+        require(deps['source'] == identity and deps['network_interfaces'] == ['lo'] and deps['undeclared_dependencies'] == [],
+                'offline dependency observation differs')
+    if kind == 'integrity_controls':
+        require(tool in ('python', 'python3') and args in (['scripts/integrity_negative.py'], ['-B', 'scripts/integrity_negative.py']),
+                'locked-file test invocation differs')
+        controls = json.loads(stdout)
+        rows = controls['controls']
+        require(controls['source'] == identity and controls['status'] == 'PASS' and len(rows) == 2
+                and {row['file'] for row in rows} == {'ACCEPTANCE_SPEC.md', 'verification/phase_definitions.json'}
+                and all(row['status'] == 'PASS' and row['expected_assertion_failed'] is True and row['byte_exact_restore'] is True
+                        and len(row['exits']) == 3 and row['exits'][0] == row['exits'][2] == 0 and row['exits'][1] != 0
+                        and row['original_sha256'] == row['restored_sha256'] != row['defect_sha256'] for row in rows),
+                'locked-file negative controls did not prove detection and exact restoration')
+    return set()
+
+
+def resource_observation(record, identity, root):
+    proof = json.loads(artifact(record['enforcement_record'], root))
+    require(proof['schema_version'] == 1 and proof['evidence_type'] == 'resource_enforcement'
+            and proof['source'] == identity and proof['status'] == 'PASS', 'enforcement record source or status differs')
+    command, stdout, _ = recorded_command(proof, root, identity)
+    observed = json.loads(stdout)
+    require(observed['source'] == identity and observed['scope'] == proof['scope']
+            and observed['scope'] in {row['scope'] for row in record['inventory']}, 'enforced scope is missing from inventory')
+    cap, attempted = observed['enforced_bytes'], observed['attempted_bytes']
+    require(type(cap) is int and type(attempted) is int and 0 < cap <= 15_000_000_000 and attempted > cap
+            and observed['os_error'] in ('ENOSPC', 'EDQUOT'), 'OS did not deny a larger allocation on the enforced scope')
+    if observed['enforcement'] == 'approved_remote_filesystem':
+        require(record.get('approved_remote_runner') is True and observed['repository'] == 'C-X1an/facetquarry'
+                and type(observed['run_id']) is int and observed['run_id'] > 0
+                and type(observed['run_attempt']) is int and observed['run_attempt'] > 0
+                and observed['commit'] == command['commit'], 'approved named runner observation differs')
+    else:
+        require(observed['enforcement'] == 'host_filesystem_quota' and record.get('hard_quota_enforced') is True,
+                'quota enforcement method differs')
+
+
+def browser_observation(record, identity, root):
+    trace = json.loads(artifact(record['capture'], root))
+    require(trace.get('source') == identity and trace.get('status') == 'PASS' and nonempty(trace.get('browser'))
+            and trace.get('layout') == {'desktop': 'PASS', 'narrow': 'PASS'} and trace.get('keyboard') == 'PASS',
+            'actual browser layout and keyboard observation missing')
+    page = artifact(record['html'], root)
+    require(identity.encode() in page and hashlib.sha256(page).hexdigest() == trace.get('html_sha256'),
+            'browser capture belongs to different inspector bytes')
+
+
+def oracle_observation(record, identity, root):
+    body = artifact(record['raw_comparisons'], root)
+    cases = [json.loads(line) for line in body.splitlines()]
+    require(len(cases) == record['seed_count'] == 1000 and [case['seed'] for case in cases] == list(range(1000))
+            and all(case.get('status') == 'PASS' and isinstance(case.get('independent_expected'), list)
+                    and isinstance(case.get('actual'), dict) and len(case['commands']) == 2
+                    and all(item.get('exit_code') == 0 and item.get('status') == 'PASS' and item['command'][1] == action
+                            for item, action in zip(case['commands'], ('build', 'search'), strict=True)) for case in cases),
+            'raw exact comparisons or CLI evidence are incomplete')
+    for case in cases:
+        actual = case['actual']
+        expected = case['independent_expected']
+        hits = actual.get('hits')
+        require(actual.get('status') == 'complete' and actual.get('exact') is True and isinstance(hits, list)
+                and len(hits) == len(expected)
+                and all(got['id'] == want['id'] and math.isclose(got['distance'], want['distance'], rel_tol=1e-12, abs_tol=1e-9)
+                        for got, want in zip(hits, expected, strict=True)), 'raw oracle comparison failed')
 
 
 def validate_record(record: dict, kind: str, identity: str) -> list[str]:
@@ -56,9 +237,11 @@ def validate_record(record: dict, kind: str, identity: str) -> list[str]:
         errors.append('oracle seed coverage incomplete')
     if kind == 'mutation_summary':
         controls = record.get('controls', [])
-        if not isinstance(controls, list) or {x.get('mutation') for x in controls if isinstance(x, dict)} != {'tenant', 'filter', 'exact-label', 'budget'}:
+        if not isinstance(controls, list) or len(controls) != 4 or any(not isinstance(x, dict) for x in controls) or {x.get('mutation') for x in controls} != {'tenant', 'filter', 'exact-label', 'budget'}:
             errors.append('mutation controls incomplete')
-        elif any(x.get('status') != 'PASS' or x.get('before_exit') != 0 or x.get('restored_exit') != 0 or not x.get('defect_exit') or x.get('expected_assertion_failed') is not True for x in controls):
+        elif any(x.get('status') != 'PASS' or x.get('before_exit') != 0 or x.get('restored_exit') != 0 or not x.get('defect_exit') or x.get('expected_assertion_failed') is not True
+                 or any(re.fullmatch('[0-9a-f]{64}', x.get(key, '')) is None for key in ('original_sha256', 'mutated_sha256'))
+                 or x['original_sha256'] == x['mutated_sha256'] for x in controls):
             errors.append('mutation control failed')
     if kind == 'benchmark_coverage':
         if (record.get('profile') != 'full' or record.get('grid_complete') is not True
@@ -84,17 +267,24 @@ def validate_record(record: dict, kind: str, identity: str) -> list[str]:
             errors.append('independent review schema or disposition incomplete')
     if kind == 'resource':
         total = record.get('total_attributable_bytes')
+        inventory = record.get('inventory')
         if (type(total) is not int or not 0 <= total < 15_000_000_000
-                or not isinstance(record.get('inventory'), list) or not record['inventory']
+                or not isinstance(inventory, list) or not inventory
                 or record.get('external_allocations_complete') is not True
                 or record.get('admission') != 'ALLOW'):
             errors.append('complete resource inventory missing')
         if record.get('hard_quota_enforced') is not True and record.get('approved_remote_runner') is not True:
             errors.append('hard quota or approved remote runner evidence missing')
-        if not nonempty(record.get('enforcement_record')):
-            errors.append('resource enforcement record missing')
-        if any(not isinstance(x, dict) or x.get('symlinks_not_followed') != [] or type(x.get('accounted_bytes')) is not int or x['accounted_bytes'] < 0 for x in record.get('inventory', [])):
+        if not isinstance(record.get('enforcement_record'), dict):
+            errors.append('digest-bound resource enforcement record missing')
+        if not isinstance(inventory, list) or any(not isinstance(x, dict) or not nonempty(x.get('scope'))
+                or x.get('symlinks_not_followed') != [] or type(x.get('accounted_bytes')) is not int or x['accounted_bytes'] < 0 for x in inventory):
             errors.append('resource inventory unresolved')
+        elif len({row['scope'] for row in inventory}) != len(inventory) or sum(row['accounted_bytes'] for row in inventory) != total:
+            errors.append('resource inventory scopes or sum differ')
+        reserve, peak = record.get('reserve_bytes'), record.get('admitted_peak_bytes')
+        if type(reserve) is not int or reserve != 2_000_000_000 or type(total) is not int or type(peak) is not int or not total + reserve <= peak < 12_000_000_000:
+            errors.append('resource admission peak or fixed reserve differs')
     if kind == 'manual':
         if not nonempty(record.get('reviewer')) or not nonempty(record.get('notes')) or record.get('owner_walkthrough') != 'PASS' or record.get('keyboard_usability') != 'PASS':
             errors.append('manual walkthrough or usability evidence incomplete')
@@ -108,14 +298,12 @@ def validate_record(record: dict, kind: str, identity: str) -> list[str]:
 
 
 def validate_reference(ref: dict, identity: str, root: Path, expected_kind: str | None = None,
-                       bundle_cache: dict | None = None, benchmark_proofs: list | None = None) -> list[str]:
+                       bundle_cache: dict | None = None, benchmark_proofs: list | None = None,
+                       observations: dict | None = None) -> list[str]:
     try:
         if not isinstance(ref, dict) or not nonempty(ref.get('path')):
             return ['invalid evidence reference']
-        file = root / ref['path']
-        if not file.resolve().is_relative_to(root.resolve()):
-            return ['evidence path escapes public root']
-        raw = file.read_bytes()
+        raw = reference_qualification.read_metadata(reference_qualification.safe_file(root, ref['path']))
         if hashlib.sha256(raw).hexdigest() != ref.get('sha256'):
             return ['evidence digest mismatch']
         record = json.loads(raw)
@@ -127,12 +315,25 @@ def validate_reference(ref: dict, identity: str, root: Path, expected_kind: str 
         if expected_kind and kind != expected_kind:
             return ['required gate needs ' + expected_kind + ' evidence']
         errors = validate_record(record, kind, identity)
-        if kind == 'benchmark_coverage' and not errors:
+        if errors:
+            return errors
+        observed = set()
+        if kind == 'benchmark_coverage':
             proof = reference_qualification.validate_envelope(record, root, identity, bundle_cache)
             if benchmark_proofs is not None:
                 benchmark_proofs.append(proof)
-        return errors
-    except (OSError, ValueError, TypeError, KeyError, IndexError) as error:
+        elif kind in ('go_tests', 'race_tests', 'cli_tests', 'offline_demo', 'fuzz_campaign', 'integrity_controls'):
+            observed = test_observations(record, kind, identity, root)
+        elif kind == 'browser_review':
+            browser_observation(record, identity, root)
+        elif kind == 'oracle_summary':
+            oracle_observation(record, identity, root)
+        elif kind == 'resource':
+            resource_observation(record, identity, root)
+        if observations is not None:
+            observations.setdefault(kind, set()).update(observed)
+        return []
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, tarfile.TarError) as error:
         return ['unreadable or invalid evidence: ' + str(error)]
 
 
@@ -158,8 +359,18 @@ def assess(data: dict, identity: str, root: Path = ROOT) -> list[str]:
         refs = criterion.get('receipts', [])
         if not isinstance(refs, list) or not refs:
             failures.append(label + ': no typed evidence');continue
+        observed = {}
         for ref in refs:
-            failures.extend(label + ': ' + problem for problem in validate_reference(ref, identity, root, bundle_cache=bundle_cache))
+            failures.extend(label + ': ' + problem for problem in validate_reference(ref, identity, root, bundle_cache=bundle_cache, observations=observed))
+        if criterion.get('status') == 'PASS':
+            for kind in sorted(OBLIGATIONS.get(label, set()) - observed.keys()):
+                failures.append(label + ': qualifying ' + kind + ' evidence missing')
+            if label in GO_CASES:
+                kind = 'race_tests' if label in ('AC-005', 'AC-008') else 'go_tests'
+                if kind in observed and not GO_CASES[label] <= observed[kind]:
+                    failures.append(label + ': required Go test cases missing')
+            if label == 'AC-015' and 'fuzz_campaign' in observed and observed['fuzz_campaign'] != {'FuzzQuery', 'FuzzSnapshot'}:
+                failures.append(label + ': both recorded fuzz targets are required')
     gates = data.get('gate_evidence', {})
     if not isinstance(gates, dict):
         gates = {}

@@ -97,6 +97,8 @@ class FullFormatFixture:
             'enospc': b'SYNTHETIC FORMAT FIXTURE: No space left on device\n',
         }
         report = {'status': 'PASS', 'source': SOURCE, 'profile': 'full', 'concurrency': 1,
+            'response_contract_version': 1,
+            'qualification': 'RECORDED_RESULTS_REANALYSIS_NOT_REFERENCE_HOST_APPROVAL',
             'expected_cells': 5400, 'present_cells': 5400, 'sample_count': 5_400_000,
             'successful_samples': 5_400_000, 'error_calls': 0, 'missing_cells': [], 'unexpected_cells': [],
             'analysis_failed_cells': [], 'baseline_errors': [], 'target_cells': 45, 'target_pass_cells': 45,
@@ -179,6 +181,16 @@ class ReferenceProofContract(unittest.TestCase):
         fixture.docs['guest']['execution_id'] = 'f' * 32
         with self.assertRaises(ValueError): fixture.check()
 
+    def test_legacy_or_preview_analysis_cannot_qualify(self):
+        for version in (None, 0, True, '1'):
+            fixture = self.fixture()
+            fixture.docs['analysis']['response_contract_version'] = version
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, 'response contract'):
+                fixture.check()
+        fixture = self.fixture()
+        fixture.docs['analysis']['qualification'] = 'HISTORICAL_SCHEMA_PREVIEW_ONLY'
+        with self.assertRaisesRegex(ValueError, 'response contract'): fixture.check()
+
     def test_cell_outside_collector_invocation_rejected(self):
         fixture = self.fixture()
         fixture.record['cells'][0]['started_at'] = stamp(1)
@@ -252,7 +264,11 @@ class TinyTransportEnvelope(unittest.TestCase):
             'head_sha': COMMIT, 'expired': False, 'id': 77, 'size_in_bytes': zip_size,
             'digest': 'sha256:' + zip_digest}
         cls.observation = {'observed_at': stamp(30), 'repo': 'C-X1an/facetquarry',
+            'workflow_run': {'id': int(CONTEXT['github_run_id']), 'run_attempt': 1,
+                             'head_sha': COMMIT, 'repository': {'full_name': 'C-X1an/facetquarry'},
+                             'status': 'completed', 'conclusion': 'success'},
             'jobs': {'jobs': [{'id': 88, 'run_id': int(CONTEXT['github_run_id']),
+                              'head_sha': COMMIT,
                               'status': 'completed', 'conclusion': 'success'}]},
             'artifacts': {'artifacts': [{'id': 77, 'size_in_bytes': zip_size, 'expired': False,
                 'digest': artifact['digest'], 'workflow_run': {'id': int(CONTEXT['github_run_id']),
@@ -292,6 +308,24 @@ class TinyTransportEnvelope(unittest.TestCase):
         envelope = copy.deepcopy(self.envelope)
         envelope['artifact']['id'] = 78
         with self.assertRaises(ValueError): self.validate(envelope=envelope)
+
+    def test_attempt_specific_native_workflow_metadata_required(self):
+        for key, value in (('id', 123457), ('run_attempt', 2), ('run_attempt', True),
+                           ('run_attempt', '1'), ('run_attempt', None), ('head_sha', 'f' * 40),
+                           ('repository', {'full_name': 'another/repo'}), ('status', 'in_progress'),
+                           ('conclusion', 'failure')):
+            observation = copy.deepcopy(self.observation)
+            observation['workflow_run'][key] = value
+            with self.subTest(key=key, value=value), self.assertRaisesRegex(ValueError, 'workflow attempt'):
+                self.validate(observation=observation)
+        observation = copy.deepcopy(self.observation)
+        del observation['workflow_run']
+        with self.assertRaisesRegex(ValueError, 'workflow attempt'): self.validate(observation=observation)
+
+    def test_job_commit_must_match_attempt_and_artifact(self):
+        observation = copy.deepcopy(self.observation)
+        observation['jobs']['jobs'][0]['head_sha'] = 'f' * 40
+        with self.assertRaises(ValueError): self.validate(observation=observation)
 
     def test_observed_artifact_commit_and_job_must_match(self):
         observation = copy.deepcopy(self.observation)

@@ -169,7 +169,11 @@ func run(ctx context.Context, args []string) error {
 		return &engine.Error{Code: "E_IO", Message: "cannot open queries"}
 	}
 	defer f.Close()
-	scan := bufio.NewScanner(f)
+	return runBatch(ctx, f, execute, emit)
+}
+
+func runBatch(ctx context.Context, input io.Reader, execute func([]byte) (engine.Response, error), emit func(any) error) error {
+	scan := bufio.NewScanner(contextReader{ctx: ctx, reader: input})
 	scan.Buffer(make([]byte, 4096), engine.MaxQuery+1)
 	failed := false
 	for scan.Scan() {
@@ -186,11 +190,17 @@ func run(ctx context.Context, args []string) error {
 			return e
 		}
 	}
-	if scan.Err() != nil {
-		return bad("invalid or oversized query line")
+	if ctx.Err() != nil {
+		return &engine.Error{Code: "E_CANCELLED", Message: "operation cancelled"}
+	}
+	if err := scan.Err(); err != nil {
+		if errors.Is(err, bufio.ErrTooLong) {
+			return &engine.Error{Code: "E_INPUT", Message: "invalid or oversized query line"}
+		}
+		return &engine.Error{Code: "E_IO", Message: "cannot read queries"}
 	}
 	if failed {
-		return bad("one or more batch queries failed")
+		return &engine.Error{Code: "E_INPUT", Message: "one or more batch queries failed"}
 	}
 	return nil
 }

@@ -416,7 +416,7 @@ jobs:
           # It records its actual subprocess streams, timeout and cleanup proof.
           python3 scripts/reference_artifacts.py pack --root "$FQ_VOLUME/source" --output "$GITHUB_WORKSPACE/.local/reference-transport/reference-members.tar.xz" --source "$fq_source" --commit "$fq_commit" --run-id "$GITHUB_RUN_ID" --timeout "$fq_deadline" --preset 3 "${fq_control[@]}"
           python3 scripts/evidence.py --category reference-bundle-verification --requirements AC-020 --timeout 150 -- python3 scripts/evidence_bundle.py verify .local/reference-transport/reference-members.tar.xz
-      - name: Export complete bounded execution inputs before removing the image
+      - name: Export complete bounded execution inputs before closing the filesystem
         id: metadata
         if: ${{ always() && (inputs.transport_profile != 'inside-outer' && inputs.transport_profile != 'inside-outer-2100') }}
         timeout-minutes: 1
@@ -425,7 +425,7 @@ jobs:
           set -euo pipefail
           cd "$GITHUB_WORKSPACE"
           python3 scripts/reference_pipeline.py export --volume "$FQ_VOLUME"
-      - name: Remove only the owned image after complete external byte verification
+      - name: Close the owned filesystem and keep both copies through upload
         id: retention
         if: ${{ !cancelled() && (inputs.transport_profile != 'inside-outer' && inputs.transport_profile != 'inside-outer-2100') && steps.package.outcome == 'success' && steps.metadata.outcome == 'success' }}
         timeout-minutes: 8

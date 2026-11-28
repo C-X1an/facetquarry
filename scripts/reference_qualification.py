@@ -300,6 +300,10 @@ def check_inner(record, inputs, members, identity):
     require(provenance.get('declared_build_flags') == ['-trimpath', '-ldflags', '-X main.sourceID=' + identity],
             'build flag provenance differs')
     report = documents['analysis']
+    require(type(report.get('response_contract_version')) is int
+            and report['response_contract_version'] == 1
+            and report.get('qualification') == 'RECORDED_RESULTS_REANALYSIS_NOT_REFERENCE_HOST_APPROVAL',
+            'current response contract reanalysis required; historical preview cannot qualify')
     require(all(report.get(k) == v for k, v in {
         'status': 'PASS', 'source': identity, 'profile': 'full', 'concurrency': concurrency,
         'expected_cells': 5400, 'present_cells': 5400, 'sample_count': 5_400_000,
@@ -462,6 +466,19 @@ def validate_envelope(record, root, identity, cache=None):
     observation = json.loads(decoded_ref(record['artifact_observation'], root))
     require(observation.get('repo') == artifact['repo'], 'artifact observation repository differs')
     timestamp(observation['observed_at'])
+    # Retain the native response from GET /actions/runs/{run_id}/attempts/{attempt}.
+    # Job and artifact responses do not supply a documented run_attempt field.
+    # Old run-only observations remain historical evidence, not qualification.
+    workflow = observation.get('workflow_run')
+    require(isinstance(workflow, dict)
+            and type(workflow.get('id')) is int and workflow['id'] == artifact['run_id']
+            and type(workflow.get('run_attempt')) is int
+            and workflow['run_attempt'] == int(context['github_run_attempt'])
+            and workflow.get('head_sha') == artifact['head_sha']
+            and isinstance(workflow.get('repository'), dict)
+            and workflow['repository'].get('full_name') == artifact['repo']
+            and workflow.get('status') == 'completed' and workflow.get('conclusion') == 'success',
+            'observed workflow attempt missing, unsuccessful or differs from execution')
     observed = [item for item in observation['artifacts']['artifacts'] if item.get('id') == artifact['id']]
     require(len(observed) == 1, 'artifact observation is missing or duplicated')
     observed = observed[0]
@@ -471,6 +488,7 @@ def validate_envelope(record, root, identity, cache=None):
             'artifact descriptor differs from retained connector observation')
     jobs = observation['jobs']['jobs']
     require(isinstance(jobs, list) and len(jobs) == 1 and jobs[0].get('run_id') == artifact['run_id']
+            and jobs[0].get('head_sha') == workflow['head_sha']
             and jobs[0].get('status') == 'completed' and jobs[0].get('conclusion') == 'success',
             'observed workflow did not complete successfully')
     zip_ref = record['artifact_zip']

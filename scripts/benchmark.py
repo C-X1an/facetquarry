@@ -87,6 +87,8 @@ def collect_summaries(folder: Path, expected_cells: dict, identity: str, provena
         if record.get('cell') != expected_cells.get(cid) or record.get('status') not in {'PASS', 'FAIL'}:
             raise RuntimeError(cid + ': invalid cached cell summary')
         if record.get('stage') == 'measurement':
+            if record.get('response_contract_version')!=1:
+                raise RuntimeError(cid + ': legacy measurement lacks response-contract provenance')
             samples = folder / (cid + '.samples.jsonl.gz')
             if not samples.is_file() or hashlib.sha256(samples.read_bytes()).hexdigest() != record.get('samples_sha256'):
                 raise RuntimeError(cid + ': raw samples missing or changed')
@@ -169,7 +171,44 @@ def group_collection(summaries, actual_ids, selected_ids, observed_order, select
     return {'group_samples': sampled, 'group_complete': complete, 'observed_cell_order': observed_order}
 
 
-def measurement(stdout,truths,eligible_ids,cell,config,identity):
+def validate_response(response,query,generation,eligible_ids):
+    if not isinstance(response,dict) or not isinstance(response.get('hits'),list):raise ValueError('invalid response/hits')
+    if type(response.get('schema_version')) is not int or response['schema_version']!=1:raise ValueError('invalid response schema')
+    if not isinstance(generation,str) or len(generation)!=64 or any(c not in '0123456789abcdef' for c in generation) or response.get('generation')!=generation:raise ValueError('response generation mismatch')
+    eligible=len(eligible_ids)
+    if type(response.get('eligible')) is not int or response['eligible']!=eligible:raise ValueError('eligible count mismatch')
+    hits=response['hits']
+    if len(hits)>min(query['k'],eligible):raise ValueError('excess returned hits')
+    for hit in hits:
+        if not isinstance(hit,dict) or not isinstance(hit.get('id'),str):raise ValueError('invalid hit')
+        value=hit.get('distance')
+        try:valid=type(value) in (int,float) and math.isfinite(value) and value>=0
+        except OverflowError:valid=False
+        if not valid:raise ValueError('invalid distance')
+    ids=[hit['id'] for hit in hits]
+    if len(ids)!=len(set(ids)):raise ValueError('duplicate returned ID')
+    if not set(ids).issubset(eligible_ids):raise ValueError('filter violation')
+    order=[(hit['distance'],hit['id']) for hit in hits]
+    if order!=sorted(order):raise ValueError('invalid hit ordering')
+    plan=query['mode']
+    if eligible==0 or plan=='auto' and eligible<=256:plan='exact'
+    elif plan=='auto':plan='graph'
+    status=response.get('status')
+    if status not in ('complete','budget_exhausted'):raise ValueError('invalid response status')
+    if response.get('plan')!=plan:raise ValueError('response plan mismatch')
+    if type(response.get('exact')) is not bool or response['exact']!=(plan=='exact' and status=='complete'):raise ValueError('invalid exact label')
+    count=response.get('distance_evaluations')
+    if type(count) is not int or not len(hits)<=count<=query['budget']:raise ValueError('invalid/overspent distance work')
+    if eligible==0 and (status!='complete' or count!=0):raise ValueError('invalid empty response')
+    if status=='budget_exhausted' and count!=query['budget']:raise ValueError('exhausted response did not consume supplied budget')
+    if plan=='exact':
+        if count>eligible or len(hits)!=min(query['k'],count):raise ValueError('invalid exact result truncation')
+        if status=='complete' and count!=eligible:raise ValueError('completed exact search was not exhaustive')
+        if status=='budget_exhausted' and count>=eligible:raise ValueError('exhausted exact search already exhaustive')
+    return ids,count
+
+
+def measurement(stdout,truths,eligible_ids,cell,config,identity,queries,generation):
     samples=[];timings=[];recalls=[];work=[];meta={};errors=[];seen=set()
     for number,line in enumerate(stdout.splitlines()):
         try:
@@ -187,14 +226,11 @@ def measurement(stdout,truths,eligible_ids,cell,config,identity):
             if response is None:
                 errors.append(str(item.get('error','missing response')));recall=None
             else:
-                if not isinstance(response,dict) or not isinstance(response.get('hits'),list):raise ValueError('invalid response/hits')
-                if any(not isinstance(value,dict) or not isinstance(value.get('id'),str) for value in response['hits']):raise ValueError('invalid hit')
-                if type(response.get('distance_evaluations')) is not int or response['distance_evaluations']<0:raise ValueError('invalid distance work')
-                ids={value['id'] for value in response['hits']};recall=len(ids & target)/len(target) if target else None
-                if len(ids)!=len(response['hits']):errors.append('duplicate returned ID')
-                if not ids.issubset(eligible_ids):errors.append('filter violation')
-                if cell['mode']=='exact' and [value['id'] for value in response['hits']]!=[value['id'] for value in truths[qid]]:errors.append('exact oracle mismatch')
-                work.append(response['distance_evaluations'])
+                if item.get('error') is not None:raise ValueError('sample has both response and error')
+                ids,count=validate_response(response,queries[qid],generation,eligible_ids)
+                if response['exact'] and ids!=[value['id'] for value in truths[qid]]:raise ValueError('exact oracle mismatch')
+                recall=len(set(ids) & target)/len(target) if target else None
+                work.append(count)
             seen.add((qid,repetition));item['recall_at_k']=recall;samples.append(item);timings.append(duration)
             if recall is not None:recalls.append(recall)
         except (ValueError,TypeError,KeyError,IndexError) as failure:
@@ -327,7 +363,7 @@ def main()->int:
                     progress.phase('native_measurement')
                     observed,stdout,_=command_attempt(folder,'measurement',command,run)
                     progress.phase('sample_validation_and_compression')
-                    samples,timings,recalls,work,meta,errors=measurement(stdout,truths[label],eligible_ids,cell,config,identity)
+                    samples,timings,recalls,work,meta,errors=measurement(stdout,truths[label],eligible_ids,cell,config,identity,qbase,build_info['generation'])
                     if observed['status']!='PASS':errors.append('measurement command failed: '+str(observed['termination_reason'] or observed['exit_code']))
                     samples_path = folder / f'{cid}.samples.jsonl.gz'
                     pending_samples = samples_path if selection is None else samples_path.with_suffix('.gz.partial')
@@ -337,7 +373,7 @@ def main()->int:
                         pending_samples.replace(samples_path)
                         summary['snapshot_sha256'] = snapshot_sha
                     summary['attempts'].append(observed)
-                    summary.update(stage='measurement',status='PASS' if not errors else 'FAIL',sample_count=len(samples),
+                    summary.update(response_contract_version=1,query_controls={key:value for key,value in qbase[0].items() if key!='vector'},stage='measurement',status='PASS' if not errors else 'FAIL',sample_count=len(samples),
                         empty_denominator_samples=len(samples)-len(recalls),mean_recall=statistics.mean(recalls) if recalls else None,
                         p50_search_ns=percentile(timings,.5) if timings else None,p95_search_ns=percentile(timings,.95) if timings else None,
                         p99_search_ns=percentile(timings,.99) if timings else None,zero_duration_count=timings.count(0),

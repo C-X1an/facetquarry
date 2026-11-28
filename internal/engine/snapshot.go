@@ -22,7 +22,7 @@ func validateSnapshotContext(ctx context.Context, s snapshot) error {
 		return err
 	}
 	bad := func() error { return fail("E_FORMAT", "invalid snapshot structure") }
-	if s.Version != 1 || s.Dimension < 1 || s.Dimension > 256 || s.M < 2 || s.M > 32 || s.EFConstruction < s.M || s.EFConstruction > 4096 || s.BuildBudget < 1 || s.BuildBudget > 200000000 || len(s.Graphs) < 1 || len(s.Graphs) > 64 {
+	if s.Version != 1 || s.Dimension < 1 || s.Dimension > maxDimension || s.M < 2 || s.M > maxGraphM || s.EFConstruction < s.M || s.EFConstruction > 4096 || s.BuildBudget < 1 || s.BuildBudget > 200000000 || len(s.Graphs) < 1 || len(s.Graphs) > maxTenants {
 		return bad()
 	}
 	total := 0
@@ -31,7 +31,7 @@ func validateSnapshotContext(ctx context.Context, s snapshot) error {
 		if err := cancelled(ctx); err != nil {
 			return err
 		}
-		if g == nil || !validID(g.Tenant) || tenants[g.Tenant] || len(g.Records) < 1 || len(g.Nodes) != len(g.Records) || g.Entry < 0 || g.Entry >= len(g.Nodes) || g.MaxLevel < 0 || g.MaxLevel > 16 {
+		if g == nil || !validID(g.Tenant) || tenants[g.Tenant] || len(g.Records) < 1 || len(g.Nodes) != len(g.Records) || g.Entry < 0 || g.Entry >= len(g.Nodes) || g.MaxLevel < 0 || g.MaxLevel > maxGraphLevel {
 			return bad()
 		}
 		tenants[g.Tenant] = true
@@ -46,7 +46,7 @@ func validateSnapshotContext(ctx context.Context, s snapshot) error {
 				return err
 			}
 			r := g.Records[i]
-			if r.Tenant != g.Tenant || !validID(r.ID) || ids[r.ID] || !validVector(r.Vector, s.Dimension) || !validMeta(r.Metadata) || n.Level < 0 || n.Level > 16 || len(n.Edges) != n.Level+1 {
+			if r.Tenant != g.Tenant || !validID(r.ID) || ids[r.ID] || !validVector(r.Vector, s.Dimension) || !validMeta(r.Metadata) || n.Level < 0 || n.Level > maxGraphLevel || len(n.Edges) != n.Level+1 {
 				return bad()
 			}
 			ids[r.ID] = true
@@ -153,7 +153,7 @@ func LoadBytesContext(ctx context.Context, b []byte) (*Collection, error) {
 		return nil, fail("E_FORMAT", "snapshot digest mismatch")
 	}
 	var s snapshot
-	if strictjson.DecodeContext(ctx, b[48:], MaxSnapshot-48, &s) != nil {
+	if strictjson.DecodeBoundedContext(ctx, b[48:], MaxSnapshot-48, &s, documentLimits) != nil {
 		if err := cancelled(ctx); err != nil {
 			return nil, err
 		}

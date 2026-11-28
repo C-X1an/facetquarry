@@ -24,6 +24,7 @@ import benchmark
 import common
 import disk_guard
 import oracle
+import public_audit
 import release_gate
 
 IDENTITY = 'a'*64
@@ -48,6 +49,19 @@ class ReleaseEvidence(unittest.TestCase):
                 'source_after':IDENTITY, 'termination_reason':None, 'command':['make','test'],
                 'stdout_sha256':'c'*64, 'stderr_sha256':'d'*64}
 
+    def stream_record(self, kind, argv, stdout, stderr=b'', **fields):
+        def file_ref(name, data):
+            path = self.root / name
+            path.write_bytes(data)
+            return {'path': name, 'sha256': hashlib.sha256(data).hexdigest()}
+
+        receipt = dict(self.command(), command=argv, git_status='', commit='1'*40,
+                       environment={'system':'Linux','versions':{'go':'go version go1.27.3 linux/amd64'}},
+                       stdout_sha256=hashlib.sha256(stdout).hexdigest(), stderr_sha256=hashlib.sha256(stderr).hexdigest())
+        return dict(schema_version=1, evidence_type=kind, source=IDENTITY, status='PASS',
+                    receipt=self.ref(receipt, name=kind+'-receipt.json'),
+                    stdout=file_ref(kind+'-stdout.txt', stdout), stderr=file_ref(kind+'-stderr.txt', stderr), **fields)
+
     def complete(self):
         cmd = self.ref(self.command())
         data = {'source':IDENTITY, 'criteria':[
@@ -64,9 +78,14 @@ class ReleaseEvidence(unittest.TestCase):
             'manual': {'reviewer':'owner','notes':'actual walkthrough notes','owner_walkthrough':'PASS','keyboard_usability':'PASS'},
             'export_audit': {'findings':[],'history_audited':True,'allowlist_audited':True},
             'fresh_checkout': {'exit_code':0,'clean_checkout':True,'supported_toolchain':True,'commit':'1'*40},
-            'resource': {'total_attributable_bytes':100,'inventory':[{'accounted_bytes':100,'symlinks_not_followed':[]}],
-                'external_allocations_complete':True,'admission':'ALLOW','hard_quota_enforced':True,'enforcement_record':'quota record'},
+            'resource': {'total_attributable_bytes':100,'inventory':[{'scope':'owned quota fixture','accounted_bytes':100,'symlinks_not_followed':[]}],
+                'external_allocations_complete':True,'admission':'ALLOW','hard_quota_enforced':True,
+                'reserve_bytes':2_000_000_000,'admitted_peak_bytes':2_000_000_100},
         }
+        denial=json.dumps({'source':IDENTITY,'scope':'owned quota fixture','enforced_bytes':100,
+            'attempted_bytes':101,'os_error':'ENOSPC','enforcement':'host_filesystem_quota'}).encode()
+        probe=self.stream_record('resource_enforcement',['python3','quota_fixture.py'],denial,scope='owned quota fixture')
+        detail['resource']['enforcement_record']=self.ref(probe,'resource_enforcement','enforcement.json')
         for key,kind in release_gate.GATE_KINDS.items():
             data[key] = True
             record = {'schema_version':1,'evidence_type':kind,'source':IDENTITY,'status':'PASS',**detail[kind]}
@@ -84,7 +103,47 @@ class ReleaseEvidence(unittest.TestCase):
         errors=release_gate.assess(data,IDENTITY,self.root)
         self.assertTrue(any('verified reference envelope missing' in e for e in errors))
         self.assertTrue(any('reader profiles1/4/16' in e for e in errors))
-        self.assertTrue(all(e.startswith('full_benchmark_complete:') for e in errors))
+        global_errors=[e for e in errors if not e.startswith('AC-')]
+        self.assertTrue(all(e.startswith('full_benchmark_complete:') for e in global_errors))
+
+    def test_generic_command_does_not_prove_any_locked_criterion(self):
+        errors=release_gate.assess(self.complete(),IDENTITY,self.root)
+        self.assertEqual({e.split(':',1)[0] for e in errors if e.startswith('AC-')}, {f'AC-{i:03d}' for i in range(1,25)})
+
+    def test_go_criterion_requires_its_recorded_case_and_bound_stream(self):
+        data=self.complete()
+        events=[{'Action':'pass','Package':pkg} for pkg in (release_gate.ENGINE,release_gate.STRICT, release_gate.CLI,'facetquarry/cmd/fqbench')]
+        events.append({'Action':'pass','Package':release_gate.ENGINE,'Test':'TestMalformedCorpus'})
+        raw=b''.join(json.dumps(row).encode()+b'\n' for row in events)
+        run=self.stream_record('go_tests',['go','test','-json','-count=1','./...'],raw)
+        data['criteria'][0]['receipts']=[self.ref(run,'go_tests','tests.json')]
+        self.assertFalse(any(e.startswith('AC-001:') for e in release_gate.assess(data,IDENTITY,self.root)))
+        self.assertTrue(any(e.startswith('AC-003:') for e in release_gate.assess(data,IDENTITY,self.root)))
+        (self.root/run['stdout']['path']).write_bytes(raw+b'\n')
+        self.assertTrue(any('AC-001:' in e and 'digest' in e for e in release_gate.assess(data,IDENTITY,self.root)))
+
+    def test_resource_sum_differs_and_enforcement_cannot_be_named_only(self):
+        for modifier in ({'total_attributable_bytes':99}, {'enforcement_record':'some claim'},
+                         {'admitted_peak_bytes':12_000_000_000}):
+            data=self.complete()
+            stored=json.loads((self.root/'resource.json').read_text())
+            ref=self.ref(dict(stored,**modifier),'resource','resource.json')
+            self.assertTrue(release_gate.validate_reference(ref,IDENTITY,self.root,'resource'))
+        data=self.complete()
+        data['criteria'][19]['receipts']=data['gate_evidence']['resource_inventory_complete']
+        errors=release_gate.assess(data,IDENTITY,self.root)
+        self.assertFalse(any(e.startswith('AC-020:') for e in errors))
+        (self.root/'enforcement.json').unlink()
+        self.assertTrue(any(e.startswith('AC-020:') for e in release_gate.assess(data,IDENTITY,self.root)))
+
+    def test_public_audit_fails_for_unavailable_history(self):
+        (self.root/'verification').mkdir()
+        (self.root/'verification/public_allowlist.json').write_text(json.dumps({'files':['verification/public_allowlist.json']}))
+        output=io.StringIO()
+        failed_git=subprocess.CompletedProcess(['git','rev-list'],128,'','unavailable history')
+        with patch.object(public_audit,'ROOT',self.root), patch.object(public_audit.subprocess,'run',return_value=failed_git), contextlib.redirect_stdout(output):
+            self.assertEqual(public_audit.main(),1)
+        self.assertFalse(json.loads(output.getvalue())['history_audited'])
 
     def test_digest_correct_failed_and_stale_summaries_reject(self):
         for changed in ({'status':'FAIL'}, {'source':'f'*64}):
@@ -147,6 +206,7 @@ class BenchmarkResume(unittest.TestCase):
                     sample=folder/f'{cid}.samples.jsonl.gz'
                     with gzip.open(sample,'wt') as output:output.write('{}\n')
                     record={'cell':cell,'source':IDENTITY,'provenance':PROVENANCE,'stage':'measurement',
+                        'response_contract_version':1,
                         'status':'FAIL' if seed==23 and mode=='auto' else 'PASS',
                         'samples_sha256':hashlib.sha256(sample.read_bytes()).hexdigest()}
                     (folder/f'{cid}.summary.json').write_text(json.dumps(record))

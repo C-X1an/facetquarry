@@ -6,6 +6,7 @@ import (
 	"errors"
 	"facetquarry/internal/strictjson"
 	"math"
+	"reflect"
 	"sort"
 	"unicode/utf8"
 )
@@ -13,6 +14,14 @@ import (
 const MaxSnapshot = 128 << 20
 const MaxQuery = 1 << 20
 const MaxRecords = 50000
+
+const (
+	maxDimension  = 256
+	maxMetadata   = 8
+	maxTenants    = 64
+	maxGraphM     = 32
+	maxGraphLevel = 16
+)
 
 type Error struct {
 	Code    string `json:"code"`
@@ -93,6 +102,17 @@ type snapshot struct {
 	BuildBudget    int      `json:"build_budget"`
 	Graphs         []*graph `json:"graphs"`
 }
+
+var documentLimits = map[reflect.Type]strictjson.Limit{
+	reflect.TypeFor[[]float32]():         {PerContainer: maxDimension},
+	reflect.TypeFor[map[string]string](): {PerContainer: maxMetadata},
+	reflect.TypeFor[[]Record]():          {PerContainer: MaxRecords, Total: MaxRecords},
+	reflect.TypeFor[[]node]():            {PerContainer: MaxRecords, Total: MaxRecords},
+	reflect.TypeFor[[]*graph]():          {PerContainer: maxTenants},
+	reflect.TypeFor[[][]int]():           {PerContainer: maxGraphLevel + 1},
+	reflect.TypeFor[[]int]():             {PerContainer: 2 * maxGraphM},
+}
+
 type Collection struct {
 	data           snapshot
 	generation     string
@@ -125,7 +145,7 @@ func validID(s string) bool {
 	return true
 }
 func validMeta(m map[string]string) bool {
-	if m == nil || len(m) > 8 {
+	if m == nil || len(m) > maxMetadata {
 		return false
 	}
 	for k, v := range m {
@@ -161,7 +181,7 @@ func normalizeContext(ctx context.Context, c Corpus) (Corpus, error) {
 	if c.BuildBudget == 0 {
 		c.BuildBudget = 20000000
 	}
-	if c.SchemaVersion != 1 || c.Dimension < 1 || c.Dimension > 256 || c.M < 2 || c.M > 32 || c.EFConstruction < c.M || c.EFConstruction > 4096 || c.BuildBudget < 1 || c.BuildBudget > 200000000 || len(c.Records) < 1 || len(c.Records) > MaxRecords {
+	if c.SchemaVersion != 1 || c.Dimension < 1 || c.Dimension > maxDimension || c.M < 2 || c.M > maxGraphM || c.EFConstruction < c.M || c.EFConstruction > 4096 || c.BuildBudget < 1 || c.BuildBudget > 200000000 || len(c.Records) < 1 || len(c.Records) > MaxRecords {
 		return c, fail("E_INPUT", "corpus bounds")
 	}
 	ids := map[string]map[string]bool{}
@@ -180,7 +200,7 @@ func normalizeContext(ctx context.Context, c Corpus) (Corpus, error) {
 		}
 		ids[r.Tenant][r.ID] = true
 	}
-	if len(ids) > 64 {
+	if len(ids) > maxTenants {
 		return c, fail("E_INPUT", "tenant limit")
 	}
 	return c, nil
@@ -190,13 +210,10 @@ func DecodeCorpus(b []byte) (Corpus, error) {
 }
 func DecodeCorpusContext(ctx context.Context, b []byte) (Corpus, error) {
 	var c Corpus
-	if err := strictjson.DecodeContext(ctx, b, MaxSnapshot, &c); err != nil {
+	if err := strictjson.DecodeBoundedContext(ctx, b, MaxSnapshot, &c, documentLimits, "schema_version", "dimension", "records"); err != nil {
 		if e := cancelled(ctx); e != nil {
 			return c, e
 		}
-		return c, fail("E_INPUT", "invalid corpus JSON")
-	}
-	if strictjson.Required(b, "schema_version", "dimension", "records") != nil {
 		return c, fail("E_INPUT", "invalid corpus JSON")
 	}
 	return normalizeContext(ctx, c)
@@ -206,13 +223,10 @@ func DecodeQuery(b []byte) (Query, error) {
 }
 func DecodeQueryContext(ctx context.Context, b []byte) (Query, error) {
 	var q Query
-	if err := strictjson.DecodeContext(ctx, b, MaxQuery, &q); err != nil {
+	if err := strictjson.DecodeBoundedContext(ctx, b, MaxQuery, &q, documentLimits, "vector", "k", "ef", "budget", "mode", "filter"); err != nil {
 		if e := cancelled(ctx); e != nil {
 			return q, e
 		}
-		return q, fail("E_INPUT", "invalid query JSON")
-	}
-	if strictjson.Required(b, "vector", "k", "ef", "budget", "mode", "filter") != nil {
 		return q, fail("E_INPUT", "invalid query JSON")
 	}
 	if err := cancelled(ctx); err != nil {
@@ -224,7 +238,7 @@ func DecodeQueryContext(ctx context.Context, b []byte) (Query, error) {
 	return q, nil
 }
 func validateQuery(q Query, dim int) error {
-	if dim < 1 || dim > 256 || !validVector(q.Vector, dim) || q.K < 1 || q.K > 100 || q.EF < q.K || q.EF > 4096 || q.Budget < 0 || q.Budget > 1000000 || !validMeta(q.Filter) {
+	if dim < 1 || dim > maxDimension || !validVector(q.Vector, dim) || q.K < 1 || q.K > 100 || q.EF < q.K || q.EF > 4096 || q.Budget < 0 || q.Budget > 1000000 || !validMeta(q.Filter) {
 		return fail("E_INPUT", "query bounds")
 	}
 	switch q.Mode {

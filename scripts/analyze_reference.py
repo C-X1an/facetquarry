@@ -93,6 +93,10 @@ def validate_summary(summary,cell,config,provenance,source):
             'collector errors are malformed')
     require(summary.get('status')!='PASS' or summary['errors']==[],
             'PASS summary contains collector errors')
+    require(type(summary.get('response_contract_version')) is int and summary['response_contract_version']==1,'legacy measurement lacks response-contract provenance')
+    controls=summary.get('query_controls')
+    require(isinstance(controls,dict) and all(type(controls.get(k)) is int for k in ('k','ef','budget')) and controls=={'k':config['k'],'ef':cell['ef'],'budget':1_000_000,'mode':cell['mode'],'filter':cell['filter']},
+            'query controls differ from frozen collector contract')
     require(finite_number(summary.get('build_process_seconds')) and summary['build_process_seconds']>=0,'invalid build time')
     require(type(summary.get('build_distance_evaluations')) is int and summary['build_distance_evaluations']>=0,'invalid build work')
     require(type(summary.get('snapshot_bytes')) is int and summary['snapshot_bytes']>0,'invalid snapshot bytes')
@@ -109,19 +113,37 @@ def validate_summary(summary,cell,config,provenance,source):
     require(clock.get('monotonic') is True and clock.get('fallback') is False and type(clock.get('frequency_hz')) is int
             and clock['frequency_hz']>0 and isinstance(clock.get('calibration'),dict),'clock contract mismatch')
 
-def response_values(response,cell,config,generation):
+def response_values(response,cell,config,generation,budget=1_000_000):
     require(isinstance(response,dict) and isinstance(response.get('hits'),list),'invalid response/hits')
+    require(type(response.get('schema_version')) is int and response['schema_version']==1,'invalid response schema')
+    require(type(budget) is int and budget>=0,'invalid supplied budget')
     eligible=response.get('eligible');require(type(eligible) is int and 0<=eligible<=cell['n'],'invalid eligible count')
     hits=response['hits'];require(len(hits)<=min(config['k'],eligible),'excess returned hits')
-    require(all(isinstance(h,dict) and isinstance(h.get('id'),str) and finite_number(h.get('distance')) for h in hits),'invalid hit')
+    require(all(isinstance(h,dict) and isinstance(h.get('id'),str) and finite_number(h.get('distance')) and h['distance']>=0 for h in hits),'invalid hit')
     ids=[h['id'] for h in hits]
     require(all(len(x)==7 and x.startswith('r') and x[1:].isascii() and x[1:].isdigit() and 0<=int(x[1:])<cell['n'] for x in ids),
             'invalid/foreign synthetic ID')
     require(len(ids)==len(set(ids)),'duplicate returned ID')
     order=[(h['distance'],h['id']) for h in hits]
     require(order==sorted(order),'invalid hit ordering')
-    require(response.get('generation')==generation and response.get('status')=='complete','response generation/status mismatch')
-    count=response.get('distance_evaluations');require(type(count) is int and 0<=count<=1_000_000,'invalid/overspent work')
+    require(sha256_text(generation) and response.get('generation')==generation,'response generation mismatch')
+    status=response.get('status');require(status in ('complete','budget_exhausted'),'invalid response status')
+    plan=cell['mode']
+    if eligible==0 or plan=='auto' and eligible<=256:plan='exact'
+    elif plan=='auto':plan='graph'
+    require(response.get('plan')==plan,'plan/exact label differs from requested method')
+    require(type(response.get('exact')) is bool and response['exact']==(plan=='exact' and status=='complete'),
+            'invalid plan/exact label')
+    count=response.get('distance_evaluations');require(type(count) is int and 0<=count<=min(budget,cell['n']),'invalid/overspent work')
+    if plan=='exact' and status=='complete':require(count==eligible,'completed exact path did not exhaust eligible set')
+    require(len(hits)<=count,'returned hits exceed distance work')
+    if eligible==0:require(status=='complete' and count==0,'invalid empty response')
+    elif status=='budget_exhausted':require(count==budget,'exhausted response did not consume supplied budget')
+    if plan=='exact':
+        require(count<=eligible,'exact work exceeds eligibility')
+        require(len(hits)==min(config['k'],count),'invalid exact result truncation')
+        if status=='complete':require(count==eligible,'completed exact search was not exhaustive')
+        else:require(count<eligible,'exhausted exact search already exhaustive')
     return ids,order,eligible,count
 
 def exact_truth(folder,cid,summary,expected_cell,config,provenance,source):
@@ -136,7 +158,7 @@ def exact_truth(folder,cid,summary,expected_cell,config,provenance,source):
         seen.add((q,rep))
         if item.get('error') is not None or type(item.get('nanoseconds')) is not int or item['nanoseconds']<0:
             raise ValueError('exact baseline error/latency invalid')
-        ids,order,eligible,count=response_values(r,expected_cell,config,summary['generation'])
+        ids,order,eligible,count=response_values(r,expected_cell,config,summary['generation'],summary['query_controls']['budget'])
         if r.get('exact') is not True or r.get('plan')!='exact' or len(ids)!=min(config['k'],eligible) or count!=eligible:
             raise ValueError('exact baseline did not complete exactly')
         value=(ids,eligible,order)
@@ -167,11 +189,11 @@ def analyze_cell(folder,cid,cell,summary,config,provenance,source,truth):
                 r=item.get('response')
                 if item.get('error') is not None and r is not None:raise ValueError('sample has both response and error')
                 if not isinstance(r,dict):errors_calls+=1;continue
-                try:ids,order,eligible,count=response_values(r,cell,config,summary['generation'])
+                try:ids,order,eligible,count=response_values(r,cell,config,summary['generation'],summary['query_controls']['budget'])
                 except ValueError as failure:
                     if 'ID' in str(failure):invalid_ids+=1
                     raise
-                signature=(order,r.get('eligible'),r.get('plan'),r.get('exact'))
+                signature=(order,r.get('eligible'),r.get('plan'),r.get('exact'),r.get('status'),count)
                 if q in responses and signature!=responses[q]:raise ValueError('answers changed across repetitions')
                 responses[q]=signature
                 target,expected_eligible,_=truth['queries'][q]
@@ -179,7 +201,7 @@ def analyze_cell(folder,cid,cell,summary,config,provenance,source,truth):
                 if len(target)!=min(config['k'],eligible):raise ValueError('exact denominator invalid')
                 recall=len(set(ids)&set(target))/len(target) if target else None
                 if item.get('recall_at_k')!=recall:raise ValueError('recorded recall differs from exact baseline intersection')
-                if cell['mode']=='exact' and (ids!=target or r.get('exact') is not True):raise ValueError('exact baseline drift')
+                if r.get('exact') is True and (ids!=target or order!=truth['queries'][q][2]):raise ValueError('exact baseline drift')
                 deficits+=max(0,min(config['k'],eligible)-len(ids));empty+=not target
                 timings.append(ns);work.append(count)
                 if recall is not None:recalls.append(recall)
@@ -314,6 +336,7 @@ def main():
     report={'schema_version':1,'evidence_type':'benchmark_reanalysis','source':a.expected_source,
             'created_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'profile':profile,'concurrency':config['concurrency'],
             'qualification':'HISTORICAL_SCHEMA_PREVIEW_ONLY' if a.historical_smoke_preview else 'RECORDED_RESULTS_REANALYSIS_NOT_REFERENCE_HOST_APPROVAL',
+            'response_contract_version':None if a.historical_smoke_preview else 1,
             'analysis_script_sha256':digest(Path(__file__)),'input_coverage_sha256':digest(folder/'coverage.json'),'locked_grid_sha256':digest(a.grid),
             'expected_cells':len(cells),'present_cells':len(summaries),'missing_cells':missing,'unexpected_cells':unexpected,
             'analysis_failed_cells':failed,'baseline_errors':errors,'sample_count':sum(r['sample_count'] for r in rows),

@@ -18,6 +18,13 @@ class CLI(unittest.TestCase):
             r=run('search','--index',index,'--tenant','alpha','--query',ROOT/'examples/query.json')
             self.assertEqual(r.returncode,0,r.stderr);body=json.loads(r.stdout)
             self.assertEqual(body['hits'][0]['id'],'a1');self.assertTrue(body['exact'])
+            graph = p/'graph.json'
+            graph.write_text(json.dumps({**json.loads((ROOT/'examples/query.json').read_text()), 'mode':'graph'}))
+            r=run('search','--index',index,'--tenant','alpha','--query',graph)
+            self.assertEqual(r.returncode,0,r.stderr)
+            result=json.loads(r.stdout)
+            self.assertEqual(result['plan'],'graph');self.assertFalse(result['exact'])
+            self.assertEqual(result['hits'][0]['id'],'a1')
             query=json.loads((ROOT/'examples/query.json').read_text());query['tenant']='beta';q=p/'q.json';q.write_text(json.dumps(query))
             r=run('search','--index',index,'--tenant','alpha','--query',q)
             self.assertEqual(r.returncode,2);self.assertEqual(json.loads(r.stderr)['error']['code'],'E_INPUT');self.assertEqual(r.stdout,'')

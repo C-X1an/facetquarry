@@ -14,6 +14,18 @@ import (
 	"testing"
 )
 
+func TestQueryShapeLimitBeforeAllocation(t *testing.T) {
+	query := Query{Vector: make([]float32, maxDimension+1), K: 1, EF: 1, Budget: 1, Mode: "exact", Filter: map[string]string{}}
+	raw, err := json.Marshal(query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := DecodeQuery(raw)
+	if err == nil || Code(err) != "E_INPUT" || decoded.Vector != nil {
+		t.Fatalf("shape error retained a decoded query: %v, vector length %d", err, len(decoded.Vector))
+	}
+}
+
 func TestNestedNullRejected(t *testing.T) {
 	queries := []string{
 		`{"vector":[null,0],"k":1,"ef":8,"budget":1,"mode":"exact","filter":{}}`,

@@ -13,12 +13,13 @@ def fixture():
     config={'queries':1,'repetitions':1,'k':1,'concurrency':1}
     cell={'n':2,'dimension':1,'distribution':'uniform','correlation':'independent','seed':11,
           'filter_label':'all','filter':{},'mode':'graph','ef':128,'concurrency':1}
-    response={'generation':'a'*64,'eligible':2,'hits':[{'id':'r000000','distance':0.0}],
+    response={'schema_version':1,'generation':'a'*64,'eligible':2,'hits':[{'id':'r000000','distance':0.0}],
               'distance_evaluations':2,'plan':'graph','exact':False,'status':'complete'}
     sample={'query':0,'repetition':0,'nanoseconds':1000,'response':response,'recall_at_k':1.0}
     provenance={'source':SOURCE}
     summary={'cell':cell,'source':SOURCE,'provenance':provenance,'status':'PASS','stage':'measurement',
              'generation':'a'*64,'corpus_sha256':'b'*64,'queries_sha256':'c'*64,'samples_sha256':'d'*64,
+             'response_contract_version':1,'query_controls':{'k':1,'ef':128,'budget':1000000,'mode':'graph','filter':{}},
              'sample_count':1,'errors':[],'build_process_seconds':.1,'build_distance_evaluations':2,'snapshot_bytes':100,
              'mean_recall':1.0,'p50_search_ns':1000,'p95_search_ns':1000,'p99_search_ns':1000,'mean_distance_evaluations':2,
              'native_metadata':{'source':SOURCE,'go':'go1.27.3','workers':1,'gomaxprocs':2,'samples':1,
@@ -34,6 +35,36 @@ def analyze(parts):
         return a.analyze_cell(Path('.'),'fixture',cell,summary,config,provenance,SOURCE,truth)
 
 class AnalyzerControls(unittest.TestCase):
+    def test_defensive_response_contract_and_legacy_scope(self):
+        for mutation in (dict(exact=True),dict(plan='exact'),dict(distance_evaluations=1000001),
+                         dict(schema_version=True),dict(hits=[{'id':'r000000','distance':-1}])):
+            parts=fixture();parts[4]['response'].update(mutation)
+            with self.subTest(mutation=mutation):self.assertEqual(analyze(parts)['analysis_status'],'FAIL')
+        parts=fixture();del parts[2]['response_contract_version']
+        self.assertEqual(analyze(parts)['analysis_status'],'FAIL')
+
+    def test_valid_partial_and_empty_results(self):
+        config,cell,summary,_,sample,_=fixture()
+        response=sample['response'];response.update(status='budget_exhausted',distance_evaluations=1,exact=False)
+        self.assertEqual(a.response_values(response,cell,config,summary['generation'],budget=1)[3],1)
+        response.update(hits=[],eligible=0,plan='exact',exact=True,status='complete',distance_evaluations=0)
+        for mode in ('exact','graph','postfilter','auto'):
+            self.assertEqual(a.response_values(response,{**cell,'mode':mode},config,summary['generation'])[2:],(0,0))
+
+    def test_supplied_budget_order_and_exact_auto(self):
+        config,cell,summary,_,sample,_=fixture();response=sample['response']
+        with self.assertRaisesRegex(ValueError,'work'):
+            a.response_values(response,cell,config,summary['generation'],budget=1)
+        tied={**response,'hits':[{'id':'r000001','distance':0.0},{'id':'r000000','distance':0.0}]}
+        with self.assertRaisesRegex(ValueError,'ordering'):
+            a.response_values(tied,cell,{**config,'k':2},summary['generation'])
+        exact={**response,'plan':'exact','exact':True}
+        self.assertEqual(a.response_values(exact,{**cell,'mode':'auto'},config,summary['generation'])[2:],(2,2))
+        # The independent baseline remains complete/exhaustive, even though
+        # ordinary nonbaseline results may legitimately be budget limited.
+        partial={**exact,'status':'budget_exhausted','exact':False,'distance_evaluations':1}
+        self.assertEqual(a.response_values(partial,{**cell,'mode':'exact'},config,summary['generation'],budget=1)[3],1)
+
     def test_valid_fixture_and_excess_hits(self):
         parts=fixture();self.assertEqual(analyze(parts)['analysis_status'],'PASS')
         parts[4]['response']['hits'].append({'id':'r000001','distance':1.0})
