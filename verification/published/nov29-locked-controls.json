@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "evidence_type": "integrity_controls",
+  "source": "94a62d593efe04bcea1c96ee8144186b626245f7fc5461f1560cc635dbba6f67",
+  "commit": "65ff694ff4d8e4586b61ca97b4196cb6849e5eca",
+  "status": "PASS",
+  "receipt": {
+    "path": "verification/published/nov29-locked-controls-command.json",
+    "sha256": "9acb5b826fde2eb4d22e8d347248f3732314e8993828eb8ede6560b87d5d65aa"
+  },
+  "stdout": {
+    "path": "verification/published/nov29-locked-controls-stdout.txt",
+    "sha256": "b399d082c78a8df7a22cf0b0e927466ff040507ca9af8904cc0329c46daf24eb"
+  },
+  "stderr": {
+    "path": "verification/published/nov29-locked-controls-stderr.txt",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

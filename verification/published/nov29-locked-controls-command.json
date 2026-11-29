@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "evidence_type": "command",
+  "run_id": "20261129T125745Z-b1161ad758",
+  "category": "nov29-current-integrity-negative",
+  "requirements": [
+    "AC-024"
+  ],
+  "commit": "65ff694ff4d8e4586b61ca97b4196cb6849e5eca",
+  "git_status": "",
+  "source_before": "94a62d593efe04bcea1c96ee8144186b626245f7fc5461f1560cc635dbba6f67",
+  "source_after": "94a62d593efe04bcea1c96ee8144186b626245f7fc5461f1560cc635dbba6f67",
+  "command": [
+    "python3",
+    "-B",
+    "scripts/integrity_negative.py"
+  ],
+  "environment": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "versions": {
+      "go": "go version go1.27.3 windows/amd64",
+      "python": "Python 3.13.14",
+      "git": "git version 2.52.0.windows.1"
+    }
+  },
+  "started_at": "2026-11-29T12:57:45.538593+00:00",
+  "ended_at": "2026-11-29T12:57:49.473441+00:00",
+  "duration_seconds": 3.159097299911082,
+  "exit_code": 0,
+  "stdout_sha256": "b399d082c78a8df7a22cf0b0e927466ff040507ca9af8904cc0329c46daf24eb",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "status": "PASS",
+  "termination_reason": null,
+  "original_receipt_sha256": "4966780c02692e0357b78594b5f6b81b49e1a93b11adc6cfd0c489e64b707e79",
+  "projection": "Original receipt fields with local filesystem paths omitted."
+}

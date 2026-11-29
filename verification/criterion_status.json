@@ -156,9 +156,15 @@
     },
     {
       "id": "AC-024",
-      "status": "NOT RUN",
-      "qualification": "Current typed acceptance evidence has yet to be recorded.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "Both intentional locked-file edits were rejected and byte-exact restoration passed.",
+      "receipts": [
+        {
+          "path": "verification/published/nov29-locked-controls.json",
+          "sha256": "0e33f7a5c45eaca678c0aa8f3a227cde087d7c6d412b98272eefc8276914f9de",
+          "kind": "integrity_controls"
+        }
+      ]
     }
   ],
   "gate_evidence": {

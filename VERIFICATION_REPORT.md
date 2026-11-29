@@ -1,5 +1,9 @@
 # Verification report
 
+## Current locked-file controls
+
+Both locked-file edits failed the integrity check in a disposable copy. Exact restoration passed both checks. The command ran against committed source `65ff694` and qualifies AC-024. [Receipts and original command streams](verification/published/nov29-locked-controls.json)
+
 ## Independent review repairs through `2acdefa`
 
 Review repairs tightened input validation, made batch I/O failures explicit, checked benchmark responses against the independent oracle, and bound hosted evidence to its GitHub attempt. On the committed follow-up, 55 focused Python tests, locked-file integrity, and the public source and history audit passed. Gitleaks found no leaks in 81 commits. The verifier independently rechecked the benchmark and attempt-binding diff.

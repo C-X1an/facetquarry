@@ -727,6 +727,10 @@
     "verification/published/r6-linux-20261128-scope.json",
     "verification/published/r6-linux-20261128-toolchain.json",
     "verification/published/nov29-review-repairs.json",
-    "verification/published/nov29-review-export-audit.json"
+    "verification/published/nov29-review-export-audit.json",
+    "verification/published/nov29-locked-controls.json",
+    "verification/published/nov29-locked-controls-command.json",
+    "verification/published/nov29-locked-controls-stdout.txt",
+    "verification/published/nov29-locked-controls-stderr.txt"
   ]
 }
