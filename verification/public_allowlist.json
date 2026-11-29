@@ -725,6 +725,8 @@
     "verification/published/r6-linux-20261128-reproduction.json",
     "verification/published/r6-linux-20261128-scientific-controls.json",
     "verification/published/r6-linux-20261128-scope.json",
-    "verification/published/r6-linux-20261128-toolchain.json"
+    "verification/published/r6-linux-20261128-toolchain.json",
+    "verification/published/nov29-review-repairs.json",
+    "verification/published/nov29-review-export-audit.json"
   ]
 }

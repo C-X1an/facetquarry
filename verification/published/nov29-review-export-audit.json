@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "evidence_type": "export_audit",
+  "source": "94a62d593efe04bcea1c96ee8144186b626245f7fc5461f1560cc635dbba6f67",
+  "commit": "2acdefaef11593f7228f21007427835fd760ce87",
+  "status": "PASS",
+  "findings": [],
+  "history_audited": true,
+  "allowlist_audited": true,
+  "locks_and_licenses_byte_exact": true,
+  "current_tree_files": 724,
+  "reachable_history_blobs": 1094,
+  "public_source_audit_receipt": "20261129T121431Z-667d54853c",
+  "gitleaks_receipt": "20261129T121431Z-a6cf3a93b9"
+}

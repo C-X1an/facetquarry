@@ -1,310 +1,172 @@
 {
   "schema_version": 1,
-  "source": "f8804004543641e8fe7582656c5add0c355f621beba8bbe8dff3927d5e302d3e",
+  "source": "94a62d593efe04bcea1c96ee8144186b626245f7fc5461f1560cc635dbba6f67",
   "assessment": "EXPERIMENTAL_NOT_RELEASE_QUALIFIED",
-  "supported_toolchain": true,
+  "supported_toolchain": false,
   "independent_review_complete": false,
   "full_benchmark_complete": false,
   "owner_walkthrough_complete": false,
   "public_export_audited": true,
-  "fresh_checkout_complete": true,
+  "fresh_checkout_complete": false,
   "resource_inventory_complete": false,
   "criteria": [
     {
       "id": "AC-001",
-      "status": "PASS",
-      "qualification": "Pinned Go committed build, unit and integration checks passed.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-clean-command.json",
-          "kind": "command",
-          "sha256": "f9c1252e4f0a904d0871fbf8871a7b67bd7f442403982ed9b85bca4be099761e"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Current typed acceptance evidence has yet to be recorded.",
+      "receipts": []
     },
     {
       "id": "AC-002",
-      "status": "PASS",
-      "qualification": "The independent oracle matched 1,000 seeded inputs using 2,000 native CLI calls.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-oracle.json",
-          "kind": "oracle_summary",
-          "sha256": "976ccbb8e117d69469266f80f54b5d748909281edf8178dbc4a7d8c9901310e6"
-        },
-        {
-          "path": "verification/published/r6-linux-20261128-clean-command.json",
-          "kind": "command",
-          "sha256": "f9c1252e4f0a904d0871fbf8871a7b67bd7f442403982ed9b85bca4be099761e"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Current typed acceptance evidence has yet to be recorded.",
+      "receipts": []
     },
     {
       "id": "AC-003",
-      "status": "PASS",
-      "qualification": "Pinned Go committed build, unit and integration checks passed.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-clean-command.json",
-          "kind": "command",
-          "sha256": "f9c1252e4f0a904d0871fbf8871a7b67bd7f442403982ed9b85bca4be099761e"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Current typed acceptance evidence has yet to be recorded.",
+      "receipts": []
     },
     {
       "id": "AC-004",
-      "status": "PASS",
-      "qualification": "Pinned Go committed build, unit and integration checks passed.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-clean-command.json",
-          "kind": "command",
-          "sha256": "f9c1252e4f0a904d0871fbf8871a7b67bd7f442403982ed9b85bca4be099761e"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Current typed acceptance evidence has yet to be recorded.",
+      "receipts": []
     },
     {
       "id": "AC-005",
-      "status": "PASS",
-      "qualification": "Pinned Go committed build, unit and integration checks passed.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-clean-command.json",
-          "kind": "command",
-          "sha256": "f9c1252e4f0a904d0871fbf8871a7b67bd7f442403982ed9b85bca4be099761e"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Current typed acceptance evidence has yet to be recorded.",
+      "receipts": []
     },
     {
       "id": "AC-006",
-      "status": "PASS",
-      "qualification": "Pinned Go committed build, unit and integration checks passed.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-clean-command.json",
-          "kind": "command",
-          "sha256": "f9c1252e4f0a904d0871fbf8871a7b67bd7f442403982ed9b85bca4be099761e"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Current typed acceptance evidence has yet to be recorded.",
+      "receipts": []
     },
     {
       "id": "AC-007",
-      "status": "PASS",
-      "qualification": "Pinned Go committed build, unit and integration checks passed.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-clean-command.json",
-          "kind": "command",
-          "sha256": "f9c1252e4f0a904d0871fbf8871a7b67bd7f442403982ed9b85bca4be099761e"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Current typed acceptance evidence has yet to be recorded.",
+      "receipts": []
     },
     {
       "id": "AC-008",
-      "status": "PASS",
-      "qualification": "Pinned Go committed build, unit and integration checks passed.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-clean-command.json",
-          "kind": "command",
-          "sha256": "f9c1252e4f0a904d0871fbf8871a7b67bd7f442403982ed9b85bca4be099761e"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Current typed acceptance evidence has yet to be recorded.",
+      "receipts": []
     },
     {
       "id": "AC-009",
-      "status": "PASS",
-      "qualification": "Pinned Go committed build, unit and integration checks passed.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-clean-command.json",
-          "kind": "command",
-          "sha256": "f9c1252e4f0a904d0871fbf8871a7b67bd7f442403982ed9b85bca4be099761e"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Current typed acceptance evidence has yet to be recorded.",
+      "receipts": []
     },
     {
       "id": "AC-010",
-      "status": "PASS",
-      "qualification": "Pinned Go committed build, unit and integration checks passed.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-clean-command.json",
-          "kind": "command",
-          "sha256": "f9c1252e4f0a904d0871fbf8871a7b67bd7f442403982ed9b85bca4be099761e"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Current typed acceptance evidence has yet to be recorded.",
+      "receipts": []
     },
     {
       "id": "AC-011",
-      "status": "PASS",
-      "qualification": "Pinned Go committed build, unit and integration checks passed.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-clean-command.json",
-          "kind": "command",
-          "sha256": "f9c1252e4f0a904d0871fbf8871a7b67bd7f442403982ed9b85bca4be099761e"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Current typed acceptance evidence has yet to be recorded.",
+      "receipts": []
     },
     {
       "id": "AC-012",
-      "status": "PASS",
-      "qualification": "Pinned Go committed build, unit and integration checks passed.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-clean-command.json",
-          "kind": "command",
-          "sha256": "f9c1252e4f0a904d0871fbf8871a7b67bd7f442403982ed9b85bca4be099761e"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Current typed acceptance evidence has yet to be recorded.",
+      "receipts": []
     },
     {
       "id": "AC-013",
-      "status": "PARTIAL",
-      "qualification": "The offline demo rendered its data. Actual visual and keyboard browser review is blocked.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-clean-command.json",
-          "kind": "command",
-          "sha256": "f9c1252e4f0a904d0871fbf8871a7b67bd7f442403982ed9b85bca4be099761e"
-        }
-      ]
+      "status": "BLOCKED",
+      "qualification": "Approved actual desktop and keyboard browser evidence is unavailable.",
+      "receipts": []
     },
     {
       "id": "AC-014",
-      "status": "PASS",
-      "qualification": "The four engine mutations failed the expected assertions. The originals passed before and after.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-mutation.json",
-          "kind": "mutation_summary",
-          "sha256": "8e77e0b120edca931710e3dbddf61a21a77c932c8b5dad5d48c0bc40c8813aac"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Current typed acceptance evidence has yet to be recorded.",
+      "receipts": []
     },
     {
       "id": "AC-015",
-      "status": "PASS",
-      "qualification": "Separate pinned Go runs completed at least 30 seconds per fuzz target and retained their corpora.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-fuzz-query.json",
-          "kind": "command",
-          "sha256": "d8d5358fa4cef02f9a7f041d02f3cea089eb79fbae0fbff471a2a574c99f75f7"
-        },
-        {
-          "path": "verification/published/r6-linux-20261128-fuzz-snapshot.json",
-          "kind": "command",
-          "sha256": "5d62f70c11cfac1120c53671aada27c2b854ef85e0f0ba82ad25ff08437b6f17"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Two completed current-source pinned fuzz campaigns are required.",
+      "receipts": []
     },
     {
       "id": "AC-016",
-      "status": "NOT_RUN",
-      "qualification": "The named-host full matrix is due for readers 1, 4, and 16. WSL smoke completed 21 cells and 672 samples.",
+      "status": "NOT RUN",
+      "qualification": "Current named-host full profiles with 1, 4, and 16 readers are outstanding.",
       "receipts": []
     },
     {
       "id": "AC-017",
-      "status": "NOT_RUN",
-      "qualification": "The current candidate has no complete named-host recall results.",
+      "status": "NOT RUN",
+      "qualification": "Current named-host recall results are outstanding.",
       "receipts": []
     },
     {
       "id": "AC-018",
       "status": "PASS",
-      "qualification": "The exact technical source, license, allowlist, history and secret audits found no violations.",
+      "qualification": "The current technical tree, reachable history, licenses and secrets were audited.",
       "receipts": [
         {
-          "path": "verification/published/r6-linux-20261128-export-audit.json",
+          "path": "verification/published/nov29-review-export-audit.json",
           "kind": "export_audit",
-          "sha256": "1ebfbf9420959eac18e8dc08e6f1a0d884e802d673b9350fd490cc7104fec0f6"
+          "sha256": "1f372cd567b9b1974b184ef363cb679279a48dcd1ef66475e4c1a6f522ff36a4"
         }
       ]
     },
     {
       "id": "AC-019",
-      "status": "PASS",
-      "qualification": "The pinned Go offline fresh checkout completed all applicable steps with 10 explicit skips.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-reproduction.json",
-          "kind": "fresh_checkout",
-          "sha256": "e7e9e17325ef16ed47e33627202edef90e1614abac544e19cdc91ee551da6fc1"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Committed offline reproduction passed for the predecessor. Current source requires its own run.",
+      "receipts": []
     },
     {
       "id": "AC-020",
-      "status": "PARTIAL",
-      "qualification": "Local checks ran under a real resident-memory cap with zero swap. Full named-host resource evidence remains open.",
+      "status": "BLOCKED",
+      "qualification": "Current allocation exceeds the admission limit for the available named runner.",
       "receipts": []
     },
     {
       "id": "AC-021",
-      "status": "PARTIAL",
-      "qualification": "A separate read-only review challenged the R6 lifecycle, and the integrator repaired and retested its findings. Full current release review remains open.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-clean-command.json",
-          "kind": "command",
-          "sha256": "f9c1252e4f0a904d0871fbf8871a7b67bd7f442403982ed9b85bca4be099761e"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Independent first findings and scoped rechecks exist. Complete current release review is outstanding.",
+      "receipts": []
     },
     {
       "id": "AC-022",
-      "status": "NOT_RUN",
-      "qualification": "The owner walkthrough was declined.",
+      "status": "NOT RUN",
+      "qualification": "Owner walkthrough declined.",
       "receipts": []
     },
     {
       "id": "AC-023",
-      "status": "PASS",
-      "qualification": "The six-case offline demo completed in a network namespace with only loopback.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-clean-command.json",
-          "kind": "command",
-          "sha256": "f9c1252e4f0a904d0871fbf8871a7b67bd7f442403982ed9b85bca4be099761e"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Current typed acceptance evidence has yet to be recorded.",
+      "receipts": []
     },
     {
       "id": "AC-024",
-      "status": "PASS",
-      "qualification": "The actual locked-file controls detected both unauthorized changes and passed after byte-exact restoration.",
-      "receipts": [
-        {
-          "path": "verification/published/r6-linux-20261128-scientific-controls.json",
-          "kind": "command",
-          "sha256": "6bd74fcd4e862d941e50bdaab7ceb39f1ba2d9f5916442953201be24f7237cf4"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Current typed acceptance evidence has yet to be recorded.",
+      "receipts": []
     }
   ],
   "gate_evidence": {
-    "supported_toolchain": [
-      {
-        "path": "verification/published/r6-linux-20261128-toolchain.json",
-        "kind": "toolchain",
-        "sha256": "aaf46a32f806eaa69d0010c819fea2c5d9dee54a58ea2d47b2ca9fb54b09481f"
-      }
-    ],
     "public_export_audited": [
       {
-        "path": "verification/published/r6-linux-20261128-export-audit.json",
+        "path": "verification/published/nov29-review-export-audit.json",
         "kind": "export_audit",
-        "sha256": "1ebfbf9420959eac18e8dc08e6f1a0d884e802d673b9350fd490cc7104fec0f6"
-      }
-    ],
-    "fresh_checkout_complete": [
-      {
-        "path": "verification/published/r6-linux-20261128-reproduction.json",
-        "kind": "fresh_checkout",
-        "sha256": "e7e9e17325ef16ed47e33627202edef90e1614abac544e19cdc91ee551da6fc1"
+        "sha256": "1f372cd567b9b1974b184ef363cb679279a48dcd1ef66475e4c1a6f522ff36a4"
       }
     ]
   }

@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "assessment": "EXPERIMENTAL_NOT_RELEASE_QUALIFIED",
+  "technical_commit": "2acdefaef11593f7228f21007427835fd760ce87",
+  "source": "94a62d593efe04bcea1c96ee8144186b626245f7fc5461f1560cc635dbba6f67",
+  "focused_tests": {
+    "status": "PASS",
+    "run": "20261129T121937Z-81f4c14f6a",
+    "passed": 55,
+    "skipped": 0,
+    "stream_sha256": "82095ef5164665ae99aada4f8b3eb75f9b4fedada7e7f26de4491ffd765eb2eb",
+    "scope": "Python benchmark, analyzer, and evidence contract tests, including real tiny artifact readback"
+  },
+  "locked_integrity": {
+    "status": "PASS",
+    "run": "20261129T121431Z-32b5115348",
+    "go": "go1.27.3 windows/amd64"
+  },
+  "independent_diff_recheck": {
+    "run": "20261129T121039Z-1613e529b4",
+    "transcript_sha256": "ccb1a07d7fa66b1f72292747b4aa0c0ea847a70874837cbe2d770933184972d8",
+    "scope": "read-only static diff review"
+  },
+  "pinned_linux_predecessor": {
+    "commit": "a9909ed7d0e744457e8b91c677e206b1555a50d1",
+    "technical_source": "4923b6544b456a5c9cbb91239ee22925551910f087cd4ad781ed919494f5e799",
+    "clean": {
+      "status": "PASS",
+      "run": "20261128T185718Z-2ca0523687",
+      "readback": "20261129T120742Z-619995b050",
+      "tests_passed": 833,
+      "explicit_skips": 10,
+      "archive_sha256": "eb408df8af92736f447dd94a0276e80479cd2cb9a53df44e59aaf1e35fdb8c07",
+      "archive_members": 49
+    },
+    "verify": {
+      "status": "FAIL",
+      "run": "20261128T185928Z-46c81d6cfc",
+      "readback": "20261129T120917Z-c708bc7219",
+      "archive_sha256": "93d8465c8d0c1cce8c6dd851745ee426fec7e07018e72ca289fb7420fb44db10",
+      "archive_members": 224,
+      "race_packages": [
+        "facetquarry/cmd/facetquarry",
+        "facetquarry/cmd/fqbench",
+        "facetquarry/internal/engine",
+        "facetquarry/internal/strictjson"
+      ],
+      "oracle": {
+        "seeds": 1000,
+        "native_cli_calls": 2000,
+        "raw_bytes": 7701243,
+        "raw_sha256": "a8c8c3f048ed23a54c96213ad070aa765d958f6a6942ae561b3d5234aca15759"
+      },
+      "smoke": {
+        "cells": 21,
+        "native_samples_replayed": 672,
+        "named_host": false
+      },
+      "controls": {
+        "mutation": 4,
+        "integrity-negative": 2
+      },
+      "query_fuzz": "FAIL_OOM",
+      "snapshot_fuzz": "NOT RUN"
+    }
+  },
+  "current_full_linux_verify": "NOT RUN",
+  "current_online_vulnerability_scan": "NOT RUN",
+  "named_reference_matrix": "NOT RUN",
+  "browser_review": "BLOCKED",
+  "owner_walkthrough": "NOT RUN"
+}

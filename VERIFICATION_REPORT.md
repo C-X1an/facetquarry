@@ -1,5 +1,13 @@
 # Verification report
 
+## Independent review repairs through `2acdefa`
+
+Review repairs tightened input validation, made batch I/O failures explicit, checked benchmark responses against the independent oracle, and bound hosted evidence to its GitHub attempt. On the committed follow-up, 55 focused Python tests, locked-file integrity, and the public source and history audit passed. Gitleaks found no leaks in 81 commits. The verifier independently rechecked the benchmark and attempt-binding diff.
+
+Go 1.27.3 offline reproduction on the preceding technical commit `a9909ed` passed 833 Python tests with 10 explicit skips and completed the six-case demo. The broader run passed four race packages, 1,000 seeded cases through 2,000 native CLI calls, four engine mutation controls, and two locked-file controls. Exact readback verified 21 WSL smoke cells and 672 native samples with the corrected collector. The original broader run failed with a memory-limit kill during query fuzz. Snapshot fuzz remained unrun in that scope.
+
+Current full pinned verification, the current online vulnerability scan, the full named-host matrix and recall, approved browser review, and the owner walkthrough remain open. The branch is experimental. [Scoped evidence](verification/published/nov29-review-repairs.json)
+
 ## Pinned Linux checks for commit `45999fb`
 
 The offline clean checkout passed 821 tests with 10 explicit skips and completed the six-case demo. All four Go race-test packages and all 86 targeted transport tests passed. The exact oracle matched 1,000 cases through 2,000 native CLI calls. All four engine mutations and both locked-file controls passed. WSL smoke recorded all 21 cells and 672 samples.
