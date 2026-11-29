@@ -20,6 +20,11 @@ import statistics
 
 BOOTSTRAPS=2000
 BOOTSTRAP_SEED=20261023
+PROOF_OUTPUTS = {
+    'analysis': 'analysis.json',
+    'cells_csv': 'per-seed-cells.csv',
+    'targets_csv': 'reference-target-cells.csv',
+}
 METRICS=('mean_recall','p50_search_ns','p95_search_ns','p99_search_ns',
          'mean_distance_evaluations','completed_queries_per_second','peak_rss_bytes')
 
@@ -39,6 +44,11 @@ def digest(path):
     with path.open('rb') as f:
         while data:=f.read(1024*1024):h.update(data)
     return h.hexdigest()
+
+
+def summary_set_digest(hashes):
+    encoded = json.dumps(hashes, sort_keys=True, separators=(',', ':')).encode()
+    return hashlib.sha256(encoded).hexdigest()
 
 def nearest_rank(values,q):
     values=sorted(values)
@@ -302,14 +312,19 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('folder',type=Path);p.add_argument('--grid',type=Path,required=True)
     p.add_argument('--expected-source',required=True);p.add_argument('--output',type=Path,required=True)
     p.add_argument('--historical-smoke-preview',action='store_true');a=p.parse_args()
-    folder=a.folder;coverage=json.loads((folder/'coverage.json').read_text(encoding='utf-8'))
+    folder = a.folder
+    coverage_bytes = (folder / 'coverage.json').read_bytes()
+    coverage = json.loads(coverage_bytes)
     profile='smoke' if a.historical_smoke_preview else 'full'
     locked=json.loads(a.grid.read_text(encoding='utf-8'))[profile]
     config,provenance=validate_run(coverage,locked,a.expected_source,profile)
-    cells=expected_cells(config);summaries={};errors=[]
+    cells=expected_cells(config);summaries={};errors=[];summary_hashes={}
     for path in sorted(folder.glob('*.summary.json')):
-        cid=path.name[:-len('.summary.json')];summary=json.loads(path.read_text(encoding='utf-8'))
+        cid=path.name[:-len('.summary.json')]
+        raw = path.read_bytes()
+        summary = json.loads(raw)
         require(isinstance(summary,dict),cid+': summary is not an object');summaries[cid]=summary
+        summary_hashes[cid] = hashlib.sha256(raw).hexdigest()
     missing=sorted(set(cells)-set(summaries));unexpected=sorted(set(summaries)-set(cells));rows=[];truth_cache={}
     exact_ids={group_key(c,method=False):cid for cid,c in cells.items() if c['mode']=='exact'}
     for cid,cell in sorted(cells.items(),key=lambda pair:(group_key(pair[1],method=False),pair[1]['mode'],pair[1]['ef'])):
@@ -337,7 +352,7 @@ def main():
             'created_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'profile':profile,'concurrency':config['concurrency'],
             'qualification':'HISTORICAL_SCHEMA_PREVIEW_ONLY' if a.historical_smoke_preview else 'RECORDED_RESULTS_REANALYSIS_NOT_REFERENCE_HOST_APPROVAL',
             'response_contract_version':None if a.historical_smoke_preview else 1,
-            'analysis_script_sha256':digest(Path(__file__)),'input_coverage_sha256':digest(folder/'coverage.json'),'locked_grid_sha256':digest(a.grid),
+            'analysis_script_sha256':digest(Path(__file__)),'input_coverage_sha256':hashlib.sha256(coverage_bytes).hexdigest(),'locked_grid_sha256':digest(a.grid),
             'expected_cells':len(cells),'present_cells':len(summaries),'missing_cells':missing,'unexpected_cells':unexpected,
             'analysis_failed_cells':failed,'baseline_errors':errors,'sample_count':sum(r['sample_count'] for r in rows),
             'successful_samples':sum(r['successful_samples'] for r in rows),'error_calls':sum(r['error_calls'] for r in rows),
@@ -353,7 +368,7 @@ def main():
                       'throughput':'successful queries / actual dispatch-to-completion interval including queue and streaming JSON backpressure'},
             'limitations':['Five seeds provide weak uncertainty estimates; repeated timings are not independent datasets.',
                            'Shared-host drift, power state and competing workload not controlled; no dedicated reference-host approval.',
-                           'This reanalysis checks exact-baseline intersections. The collector independently enumerated exhaustive target IDs and checked exact ID/order and eligible-set membership. It did not compare returned distances with independent numerical distances; the separate oracle gate performs finite numerical-tolerance comparisons.',
+                           'This reanalysis derives its baseline from retained exact responses. The separately recorded exact-oracle test checks the engine against an independent exhaustive calculation.',
                            'Invalid/foreign ID checks use frozen synthetic rNNNNNN IDs/range; collector filter violations remain separately reported.',
                            'Build metrics are one shared build per workload group, repeated in cell summaries; do not sum them across cells.',
                            'Methods pair within workload/build seed by frozen collector construction, shared corpus SHA and generation; query JSON hashes include method/ef and cannot directly establish vector identity. Never pair query indices across correlation conditions.']}
@@ -362,6 +377,11 @@ def main():
     (a.output/'five-seed-intervals.json').write_text(json.dumps(groups,indent=2)+'\n',encoding='utf-8',newline='\n')
     (a.output/'paired-method-effects.json').write_text(json.dumps(comparisons,indent=2)+'\n',encoding='utf-8',newline='\n')
     write_csv(a.output/'per-seed-cells.csv',rows);write_csv(a.output/'reference-target-cells.csv',target)
-    print(json.dumps({k:report[k] for k in ('status','qualification','expected_cells','present_cells','sample_count','analysis_failed_cells','target_outcome')}))
+    observation = {k: report[k] for k in ('status','qualification','expected_cells','present_cells','sample_count',
+                                         'analysis_failed_cells','target_outcome')}
+    observation['input_coverage_sha256'] = report['input_coverage_sha256']
+    observation['input_summaries_sha256'] = summary_set_digest(summary_hashes)
+    observation['output_sha256'] = {key: digest(a.output / name) for key, name in PROOF_OUTPUTS.items()}
+    print(json.dumps(observation))
     return 0 if report['status']=='PASS' else 1
 if __name__=='__main__':raise SystemExit(main())

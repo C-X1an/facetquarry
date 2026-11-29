@@ -151,10 +151,21 @@ class FullFormatFixture:
         self.docs['setup']['guest_result_sha256'] = q.sha(json_bytes(self.docs['guest']))
         self.docs['analysis']['input_coverage_sha256'] = q.sha(json_bytes(self.docs['coverage']))
         self.docs['quota']['enospc_sha256'] = q.sha(self.docs['enospc'])
+        analysis_receipt = self.docs['analysis_receipt']
+        if 'analysis_stdout' not in self.docs:
+            self.docs['analysis_stdout'] = {
+                'status': 'PASS',
+                'input_coverage_sha256': self.docs['analysis']['input_coverage_sha256'],
+                'input_summaries_sha256': q.analysis.summary_set_digest(
+                    {cell['id']: cell['summary_sha256'] for cell in self.record['cells']}),
+                'output_sha256': {key: q.sha(self.docs[key] if isinstance(self.docs[key], bytes)
+                                            else json_bytes(self.docs[key])) for key in q.analysis.PROOF_OUTPUTS},
+            }
+            analysis_receipt['stdout_sha256'] = q.sha(json_bytes(self.docs['analysis_stdout']))
         inputs = {label: value if isinstance(value, bytes) else json_bytes(value)
                   for label, value in self.docs.items()}
         for label, raw in inputs.items():
-            name = '.local/synthetic-proof/' + label
+            name = analysis_receipt['stdout'] if label == 'analysis_stdout' else '.local/synthetic-proof/' + label
             self.record['inputs'][label] = {'path': name, 'bytes': len(raw), 'sha256': q.sha(raw)}
             self.members[name] = {'original_bytes': len(raw), 'original_sha256': q.sha(raw)}
         return inputs
@@ -210,6 +221,23 @@ class ReferenceProofContract(unittest.TestCase):
         fixture = self.fixture()
         fixture.docs['analysis_receipt']['command'][2] = '.local/another-run'
         with self.assertRaises(ValueError): fixture.check()
+
+    def test_analysis_outputs_require_the_recorded_process_manifest(self):
+        fixture = self.fixture()
+        fixture.check()
+        fixture.docs['analysis']['limitations'] = ['This is not the original analyzer report.']
+        with self.assertRaisesRegex(ValueError, 'analyzer output digests'):
+            fixture.check()
+
+    def test_analysis_summaries_require_the_recorded_process_manifest(self):
+        fixture = self.fixture()
+        fixture.check()
+        cell = fixture.record['cells'][0]
+        cell['summary_sha256'] = 'f' * 64
+        member = fixture.record['folder'] + '/' + cell['id'] + '.summary.json'
+        fixture.members[member]['original_sha256'] = cell['summary_sha256']
+        with self.assertRaisesRegex(ValueError, 'analyzer input digests'):
+            fixture.check()
 
     def test_nonfinite_or_out_of_range_target_rejected(self):
         for value in ('inf', '1.1', 'nan'):

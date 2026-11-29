@@ -201,7 +201,7 @@ def check_inner(record, inputs, members, identity):
         if label not in ('enospc', 'cells_csv', 'targets_csv'):
             documents[label] = json.loads(raw)
     required = {'coverage', 'provenance', 'invocation', 'start', 'guest', 'setup', 'quota',
-                'analysis', 'cells_csv', 'targets_csv', 'guest_receipt', 'analysis_receipt', 'enospc'}
+                'analysis', 'cells_csv', 'targets_csv', 'guest_receipt', 'analysis_receipt', 'analysis_stdout', 'enospc'}
     require(set(documents) | {'enospc', 'cells_csv', 'targets_csv'} == required
             and set(record['inputs']) == required, 'execution input set differs')
     guest, setup, start = (documents[k] for k in ('guest', 'setup', 'start'))
@@ -369,6 +369,16 @@ def check_inner(record, inputs, members, identity):
                     and .95 <= float(r['mean_recall']) <= 1
                     and float(r['mean_recall']) == float(rows[r['grid_id']]['mean_recall']) for r in target_rows),
             'all per-seed targets not independently established')
+    observation = documents['analysis_stdout']
+    observed_ref = record['inputs']['analysis_stdout']
+    require(observed_ref['path'] == analysis_receipt['stdout'].replace('\\', '/')
+            and observed_ref['sha256'] == analysis_receipt['stdout_sha256'], 'analyzer stdout differs from recorded command')
+    require(observation.get('status') == 'PASS'
+            and observation.get('input_coverage_sha256') == record['inputs']['coverage']['sha256']
+            and observation.get('input_summaries_sha256') == analysis.summary_set_digest(
+                {cell['id']: cell['summary_sha256'] for cell in index}), 'recorded analyzer input digests differ')
+    require(observation.get('output_sha256') == {key: record['inputs'][key]['sha256'] for key in analysis.PROOF_OUTPUTS},
+            'recorded analyzer output digests differ')
     return {'concurrency': concurrency, 'cells': index, 'provenance': provenance, 'run_context': context}
 
 
@@ -396,6 +406,8 @@ def create_execution(root, output):
                 found.append(path)
         require(len(found) == 1, 'expected one evidenced ' + category)
         names[label] = found[0]
+    receipt = json.loads(read_metadata(names['analysis_receipt']))
+    names['analysis_stdout'] = safe_file(root, receipt['stdout'].replace('\\', '/'))
     inputs = {label: read_metadata(path) for label, path in names.items()}
     record = {'schema_version': 1, 'evidence_type': 'reference_execution', 'format': FORMAT,
               'source': identity, 'execution_id': guest['execution_id'], 'run_context': setup['run_context'],
