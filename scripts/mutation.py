@@ -21,9 +21,18 @@ ASSERTIONS = {'tenant': b'beta boundary', 'filter': b'filter mismatch:',
 
 
 def expected_failure(name, test, stdout):
-    return (re.search(rb'^--- FAIL: ' + re.escape(test.encode()) + rb' \(', stdout, re.M)
-            and re.search(rb'^\s+engine_test\.go:\d+: ' + re.escape(ASSERTIONS[name]), stdout, re.M)
-            and b'[build failed]' not in stdout)
+    if b'[build failed]' in stdout:
+        return False
+    failure = re.search(rb'^--- FAIL: ' + re.escape(test.encode()) + rb' \([^\r\n]*\)\r?\n', stdout, re.M)
+    if failure is None:
+        return False
+    assertion = rb'^[ \t]+engine_test\.go:\d+: ' + re.escape(ASSERTIONS[name])
+    for line in stdout[failure.end():].splitlines():
+        if not line.startswith((b' ', b'\t')):
+            break
+        if re.match(assertion, line):
+            return True
+    return False
 
 
 def capture(out, name, phase, command, copy, target):
@@ -61,7 +70,7 @@ def main() -> int:
                 target.write_bytes(original)
             restored,after=capture(out,name,'restored',command,copy,target)
             restored_bytes=target.read_bytes()
-            killed=mutated.returncode==1 and bool(expected_failure(name, test, mutated.stdout))
+            killed=mutated.returncode==1 and expected_failure(name, test, mutated.stdout)
             ok=killed and restored.returncode==0 and restored_bytes==original
             results.append({'mutation':name,'test':test,'command':command,'before_exit':baseline.returncode,
                             'defect_exit':mutated.returncode,'restored_exit':restored.returncode,

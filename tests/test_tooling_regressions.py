@@ -137,6 +137,11 @@ class ReleaseEvidence(unittest.TestCase):
         self.assertTrue(any('expected mutation test outcome' in error for error in release_gate.validate_reference(
             self.ref(record, 'mutation_summary'), IDENTITY, self.root)))
 
+    def test_mutation_assertion_must_belong_to_the_named_test(self):
+        stdout = (b'--- FAIL: TestBudget (0.00s)\n    engine_test.go:26: unexpected error\n'
+                  b'--- FAIL: TestOther (0.00s)\n    engine_test.go:28: overspent: 1 > 0\nFAIL\n')
+        self.assertFalse(mutation.expected_failure('budget', 'TestBudget', stdout))
+
     def complete(self):
         cmd = self.ref(self.command())
         data = {'source':IDENTITY, 'criteria':[
