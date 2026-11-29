@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT/'scripts'))
 import benchmark
 import common
 import disk_guard
+import mutation
 import oracle
 import public_audit
 import release_gate
@@ -50,17 +51,91 @@ class ReleaseEvidence(unittest.TestCase):
                 'stdout_sha256':'c'*64, 'stderr_sha256':'d'*64}
 
     def stream_record(self, kind, argv, stdout, stderr=b'', **fields):
-        def file_ref(name, data):
-            path = self.root / name
-            path.write_bytes(data)
-            return {'path': name, 'sha256': hashlib.sha256(data).hexdigest()}
-
         receipt = dict(self.command(), command=argv, git_status='', commit='1'*40,
                        environment={'system':'Linux','versions':{'go':'go version go1.27.3 linux/amd64'}},
+                       started_at='2026-11-29T10:00:00Z', ended_at='2026-11-29T10:01:00Z',
                        stdout_sha256=hashlib.sha256(stdout).hexdigest(), stderr_sha256=hashlib.sha256(stderr).hexdigest())
         return dict(schema_version=1, evidence_type=kind, source=IDENTITY, status='PASS',
                     receipt=self.ref(receipt, name=kind+'-receipt.json'),
-                    stdout=file_ref(kind+'-stdout.txt', stdout), stderr=file_ref(kind+'-stderr.txt', stderr), **fields)
+                    stdout=self.stream_ref(kind+'-stdout.txt', stdout),
+                    stderr=self.stream_ref(kind+'-stderr.txt', stderr), **fields)
+
+    def stream_ref(self, name, data):
+        (self.root / name).write_bytes(data)
+        return {'path': name, 'sha256': hashlib.sha256(data).hexdigest()}
+
+    def checkout(self, nested_command=None):
+        suite = ['make', 'build', 'fmt', 'lint', 'check', 'test', 'integration', 'demo', 'clean']
+        build_log = b'go vet ./...\ngo test -count=1 ./...\npython3 scripts/integration_environment.py\npython3 scripts/demo.py\n{"cases": 6, "status": "PASS"}\nRemoved owned binaries and temporary build files.\n'
+        nested = self.stream_record('checkout-fixture', nested_command or suite, build_log, b'Ran 50 tests in 1.00s\nOK\n')
+        terminal = json.loads((self.root / nested['receipt']['path']).read_bytes())
+        terminal.update(category='fresh-checkout-commands', requirements=['AC-019'],
+                        started_at='2026-11-29T10:00:10Z', ended_at='2026-11-29T10:00:50Z')
+        wrapper = json.dumps(terminal, indent=2).encode() + b'\n'
+        nested['receipt'] = self.stream_ref('checkout-wrapper-stdout.txt', wrapper)
+        nested['wrapper_stderr'] = self.stream_ref('checkout-wrapper-stderr.txt', b'')
+        summary = {'schema_version': 1, 'evidence_type': 'fresh_checkout', 'source': IDENTITY,
+                   'commit': '1'*40, 'status': 'PASS', 'command': suite, 'exit_code': 0,
+                   'termination_reason': None, 'retention_errors': [], 'go': 'go version go1.27.3 linux/amd64',
+                   'clean_checkout': True, 'supported_toolchain': True, 'source_unchanged': True,
+                   'terminal_files': {'stdout.txt': ['file', len(wrapper), nested['receipt']['sha256']],
+                                      'stderr.txt': ['file', 0, nested['wrapper_stderr']['sha256']]}}
+        return self.stream_record('fresh_checkout', ['make', 'clean-verify'],
+                                  b'python3 scripts/clean_verify.py\n' + json.dumps(summary, indent=2).encode() + b'\n',
+                                  commit='1'*40, exit_code=0, clean_checkout=True, supported_toolchain=True,
+                                  checkout=nested)
+
+    def test_fresh_checkout_requires_exact_nested_command_and_streams(self):
+        record = self.checkout()
+        ref = self.ref(record, 'fresh_checkout')
+        self.assertEqual(release_gate.validate_reference(ref, IDENTITY, self.root), [])
+        record['checkout']['receipt'] = self.stream_ref('different-wrapper.txt', b'{}\n')
+        self.assertTrue(any('checkout wrapper' in error for error in release_gate.validate_reference(
+            self.ref(record, 'fresh_checkout'), IDENTITY, self.root)))
+        del record['checkout']
+        self.assertTrue(release_gate.validate_reference(self.ref(record, 'fresh_checkout'), IDENTITY, self.root))
+        wrong = self.ref(self.checkout(['make', 'test']), 'fresh_checkout')
+        self.assertTrue(any('nested command' in error for error in release_gate.validate_reference(wrong, IDENTITY, self.root)))
+
+    def test_mutation_evidence_requires_observed_targeted_failures(self):
+        controls, streams = [], {}
+        for name, path, anchor, replacement, test in mutation.MUTATIONS:
+            original = (ROOT / path).read_bytes()
+            copy = self.root / path
+            copy.parent.mkdir(exist_ok=True, parents=True)
+            copy.write_bytes(original)
+            before = hashlib.sha256(original).hexdigest()
+            wrong = hashlib.sha256(original.replace(anchor.encode(), replacement.encode())).hexdigest()
+            row = {'mutation':name, 'test':test, 'command':['go','test','-count=1','./internal/engine','-run',f'^{test}$'],
+                   'before_exit':0, 'defect_exit':1, 'restored_exit':0, 'expected_assertion_failed':True, 'status':'PASS',
+                   'original_sha256':before, 'mutated_sha256':wrong, 'restored_sha256':before, 'phases':{}}
+            streams[name] = {}
+            for offset, phase in enumerate(('before', 'defect', 'restored'), 1):
+                stdout = (f'--- FAIL: {test} (0.00s)\n    engine_test.go:10: '.encode() + mutation.ASSERTIONS[name]
+                          + b'\nFAIL\tfacetquarry/internal/engine\t0.001s\n'
+                          if phase == 'defect' else b'ok\tfacetquarry/internal/engine\t0.001s\n')
+                streams[name][phase] = {}
+                phase_hash = wrong if phase == 'defect' else before
+                row['phases'][phase] = {'started_at':f'2026-11-29T10:00:{offset}0Z',
+                                       'ended_at':f'2026-11-29T10:00:{offset}1Z', 'exit_code':row[phase + '_exit'],
+                                       'file_sha256_before':phase_hash, 'file_sha256_after':phase_hash, 'streams':{}}
+                for label, payload in (('stdout', stdout), ('stderr', b'')):
+                    ref = self.stream_ref(f'{name}-{phase}-{label}.txt', payload)
+                    streams[name][phase][label] = ref
+                    row['phases'][phase]['streams'][label] = ref['sha256']
+            controls.append(row)
+        printed = dict(schema_version=1, evidence_type='mutation_summary', source=IDENTITY, status='PASS', controls=controls)
+        record = self.stream_record('mutation_summary', ['python3', 'scripts/mutation.py'], json.dumps(printed).encode(),
+                                    controls=controls, control_streams=streams)
+        self.assertEqual(release_gate.validate_reference(self.ref(record, 'mutation_summary'), IDENTITY, self.root), [])
+        streams['tenant']['defect']['stdout'] = self.stream_ref('compile-failure.txt', b'FAIL\t[build failed]\n')
+        self.assertTrue(any('mutation stream differs' in error for error in release_gate.validate_reference(
+            self.ref(record, 'mutation_summary'), IDENTITY, self.root)))
+        controls[0]['phases']['defect']['streams']['stdout'] = streams['tenant']['defect']['stdout']['sha256']
+        record = self.stream_record('mutation_summary', ['python3', 'scripts/mutation.py'], json.dumps(printed).encode(),
+                                    controls=controls, control_streams=streams)
+        self.assertTrue(any('expected mutation test outcome' in error for error in release_gate.validate_reference(
+            self.ref(record, 'mutation_summary'), IDENTITY, self.root)))
 
     def complete(self):
         cmd = self.ref(self.command())
@@ -88,7 +163,8 @@ class ReleaseEvidence(unittest.TestCase):
         detail['resource']['enforcement_record']=self.ref(probe,'resource_enforcement','enforcement.json')
         for key,kind in release_gate.GATE_KINDS.items():
             data[key] = True
-            record = {'schema_version':1,'evidence_type':kind,'source':IDENTITY,'status':'PASS',**detail[kind]}
+            record = self.checkout() if kind == 'fresh_checkout' else {
+                'schema_version':1,'evidence_type':kind,'source':IDENTITY,'status':'PASS',**detail[kind]}
             data['gate_evidence'][key] = [self.ref(record,kind,kind+'.json')]
         return data
 

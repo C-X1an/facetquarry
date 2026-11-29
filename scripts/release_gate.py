@@ -13,6 +13,7 @@ from pathlib import Path
 import re
 import tarfile
 from common import ROOT,source_hash
+from mutation import MUTATIONS, expected_failure
 import reference_qualification
 
 GATE_KINDS = {
@@ -79,6 +80,91 @@ def recorded_command(record, root, identity):
     require(all(hashlib.sha256(raw).hexdigest() == cmd[name + '_sha256']
                 for raw, name in zip(streams, ('stdout', 'stderr'), strict=True)), 'command stream differs from its receipt')
     return cmd, *streams
+
+
+def fresh_checkout_observation(record, identity, root):
+    command, stdout, _ = recorded_command(record, root, identity)
+    go = 'go version go1.27.3 linux/amd64'
+    suite = ['make', 'build', 'fmt', 'lint', 'check', 'test', 'integration', 'demo', 'clean']
+    require(command['command'] == ['make', 'clean-verify'], 'fresh-checkout driver invocation differs')
+    start = stdout.rfind(b'\n{\n')
+    require(start >= 0 and b'python3 scripts/clean_verify.py' in stdout[:start], 'fresh-checkout driver summary missing')
+    summary = json.loads(stdout[start + 1:])
+    require(not validate_record(summary, 'fresh_checkout', identity) and summary.get('commit') == record['commit']
+            and summary.get('source_unchanged') is True and summary.get('go') == go and summary.get('command') == suite
+            and summary.get('retention_errors') == [] and summary.get('termination_reason') is None,
+            'fresh-checkout driver did not prove clean retained reproduction')
+    checkout = record.get('checkout')
+    require(isinstance(checkout, dict), 'fresh-checkout wrapper evidence missing')
+    terminal = summary['terminal_files']
+    for name, key in (('stdout.txt', 'receipt'), ('stderr.txt', 'wrapper_stderr')):
+        raw = artifact(checkout[key], root)
+        require(terminal.get(name) == ['file', len(raw), hashlib.sha256(raw).hexdigest()],
+                'checkout wrapper stream differs from retained driver summary')
+    nested, nested_stdout, nested_stderr = recorded_command(checkout, root, identity)
+    for receipt in (command, nested):
+        environment = receipt.get('environment', {})
+        require(environment.get('system') == 'Linux' and environment.get('versions', {}).get('go') == go,
+                'fresh-checkout pinned Linux Go environment missing')
+    timestamp = reference_qualification.timestamp
+    require(nested.get('category') == 'fresh-checkout-commands' and nested.get('requirements') == ['AC-019']
+            and nested['command'] == suite and nested['commit'] == command['commit']
+            and timestamp(command['started_at']) <= timestamp(nested['started_at'])
+            <= timestamp(nested['ended_at']) <= timestamp(command['ended_at']),
+            'fresh-checkout nested command or execution window differs')
+    markers = (b'go vet ./...', b'go test -count=1 ./...', b'python3 scripts/integration_environment.py',
+               b'python3 scripts/demo.py', b'"cases": 6', b'"status": "PASS"',
+               b'Removed owned binaries and temporary build files.')
+    require(all(marker in nested_stdout for marker in markers)
+            and re.search(rb'^Ran [1-9][0-9]* tests in [\d.]+s$', nested_stderr, re.M)
+            and re.search(rb'^OK(?: \(skipped=[0-9]+\))?$', nested_stderr, re.M),
+            'fresh-checkout build, integration, demo or cleanup evidence missing')
+
+
+def mutation_observation(record, identity, root):
+    command, stdout, _ = recorded_command(record, root, identity)
+    require(command['command'] in (['python3', 'scripts/mutation.py'], ['python3', '-B', 'scripts/mutation.py'])
+            and command.get('environment', {}).get('versions', {}).get('go', '').startswith('go version go1.27.3 '),
+            'supported mutation command missing')
+    summary = json.loads(stdout)
+    require(not validate_record(summary, 'mutation_summary', identity) and summary['controls'] == record['controls'],
+            'mutation controls differ from recorded command')
+    controls = {row['mutation']: row for row in record['controls']}
+    streams = record['control_streams']
+    require(set(streams) == controls.keys(), 'mutation stream controls differ')
+    phases = ('before', 'defect', 'restored')
+    for name, path, anchor, changed, test in MUTATIONS:
+        row = controls[name]
+        source = reference_qualification.read_metadata(reference_qualification.safe_file(root, path))
+        original = hashlib.sha256(source).hexdigest()
+        expected_command = ['go', 'test', '-count=1', './internal/engine', '-run', f'^{test}$']
+        require(row['test'] == test and row['command'] == expected_command and row['defect_exit'] == 1
+                and source.count(anchor.encode()) == 1 and row['original_sha256'] == row['restored_sha256'] == original
+                and row['mutated_sha256'] == hashlib.sha256(source.replace(anchor.encode(), changed.encode())).hexdigest(),
+                'mutation target or restored source differs: ' + name)
+        require(set(streams[name]) == set(phases) == row['phases'].keys(), 'mutation stream phases differ: ' + name)
+        timestamp = reference_qualification.timestamp
+        previous = timestamp(command['started_at'])
+        final = timestamp(command['ended_at'])
+        for phase in phases:
+            facts = row['phases'][phase]
+            expected_source = row['mutated_sha256'] if phase == 'defect' else original
+            begin, end = timestamp(facts['started_at']), timestamp(facts['ended_at'])
+            require(previous <= begin <= end <= final and facts['exit_code'] == row[phase + '_exit']
+                    and facts['file_sha256_before'] == facts['file_sha256_after'] == expected_source,
+                    'mutation phase source, exit or execution window differs: ' + name + '/' + phase)
+            previous = end
+            refs = streams[name][phase]
+            require(set(refs) == {'stdout', 'stderr'} == facts['streams'].keys(), 'mutation stream labels differ: ' + name)
+            run_stdout, run_stderr = (artifact(refs[label], root) for label in ('stdout', 'stderr'))
+            require(all(hashlib.sha256(content).hexdigest() == facts['streams'][label]
+                        for label, content in (('stdout', run_stdout), ('stderr', run_stderr))),
+                    'mutation stream differs from recorded command: ' + name)
+            if phase == 'defect':
+                passed = expected_failure(name, test, run_stdout)
+            else:
+                passed = re.search(rb'^ok\s+facetquarry/internal/engine\s+[\d.]+s\r?$', run_stdout, re.M)
+            require(passed, 'expected mutation test outcome missing: ' + name + '/' + phase)
 
 
 def test_observations(record, kind, identity, root):
@@ -330,6 +416,10 @@ def validate_reference(ref: dict, identity: str, root: Path, expected_kind: str 
             oracle_observation(record, identity, root)
         elif kind == 'resource':
             resource_observation(record, identity, root)
+        elif kind == 'fresh_checkout':
+            fresh_checkout_observation(record, identity, root)
+        elif kind == 'mutation_summary':
+            mutation_observation(record, identity, root)
         if observations is not None:
             observations.setdefault(kind, set()).update(observed)
         return []
