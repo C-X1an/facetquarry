@@ -457,7 +457,9 @@ def validate_envelope(record, root, identity, cache=None):
     proof = check_inner(execution, inputs, members, identity)
     artifact = record['artifact']
     context = proof['run_context']
+    expected_name = f"reference-evidence-{context['github_run_id']}-{context['github_run_attempt']}"
     require(artifact.get('repo') == 'C-X1an/facetquarry' and artifact.get('run_id') == int(context['github_run_id'])
+            and artifact.get('name') == expected_name
             and artifact.get('head_sha') == context['commit'] and artifact.get('expired') is False
             and type(artifact.get('id')) is int and artifact['id'] > 0
             and type(artifact.get('size_in_bytes')) is int and artifact['size_in_bytes'] > 0
@@ -466,9 +468,8 @@ def validate_envelope(record, root, identity, cache=None):
     observation = json.loads(decoded_ref(record['artifact_observation'], root))
     require(observation.get('repo') == artifact['repo'], 'artifact observation repository differs')
     timestamp(observation['observed_at'])
-    # Retain the native response from GET /actions/runs/{run_id}/attempts/{attempt}.
-    # Job and artifact responses do not supply a documented run_attempt field.
-    # Old run-only observations remain historical evidence, not qualification.
+    # Retain the native attempt and its jobs from the attempt-specific Actions endpoints.
+    # The upload step encodes the run and attempt in the artifact name.
     workflow = observation.get('workflow_run')
     require(isinstance(workflow, dict)
             and type(workflow.get('id')) is int and workflow['id'] == artifact['run_id']
@@ -482,15 +483,17 @@ def validate_envelope(record, root, identity, cache=None):
     observed = [item for item in observation['artifacts']['artifacts'] if item.get('id') == artifact['id']]
     require(len(observed) == 1, 'artifact observation is missing or duplicated')
     observed = observed[0]
-    require(all(observed.get(key) == artifact.get(key) for key in ('id', 'size_in_bytes', 'digest', 'expired'))
+    require(all(observed.get(key) == artifact.get(key) for key in ('id', 'name', 'size_in_bytes', 'digest', 'expired'))
             and observed.get('workflow_run', {}).get('id') == artifact['run_id']
             and observed.get('workflow_run', {}).get('head_sha') == artifact['head_sha'],
             'artifact descriptor differs from retained connector observation')
     jobs = observation['jobs']['jobs']
-    require(isinstance(jobs, list) and len(jobs) == 1 and jobs[0].get('run_id') == artifact['run_id']
+    require(isinstance(jobs, list) and len(jobs) == 1 and isinstance(jobs[0], dict)
+            and jobs[0].get('run_id') == artifact['run_id']
+            and type(jobs[0].get('run_attempt')) is int and jobs[0]['run_attempt'] == workflow['run_attempt']
             and jobs[0].get('head_sha') == workflow['head_sha']
             and jobs[0].get('status') == 'completed' and jobs[0].get('conclusion') == 'success',
-            'observed workflow did not complete successfully')
+            'observed job did not complete successfully in this workflow attempt')
     zip_ref = record['artifact_zip']
     zip_path = safe_file(root, zip_ref['path'])
     require(zip_path.stat().st_size == zip_ref['bytes'] == artifact['size_in_bytes']

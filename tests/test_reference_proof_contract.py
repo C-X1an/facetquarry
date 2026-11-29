@@ -260,7 +260,8 @@ class TinyTransportEnvelope(unittest.TestCase):
             archive.write(bundle, 'results/reference-members.tar.xz')
         zip_digest = q.bundle_tool.file_sha(artifact_zip)
         zip_size = artifact_zip.stat().st_size
-        artifact = {'repo': 'C-X1an/facetquarry', 'run_id': int(CONTEXT['github_run_id']),
+        artifact_name = f"reference-evidence-{CONTEXT['github_run_id']}-{CONTEXT['github_run_attempt']}"
+        artifact = {'repo': 'C-X1an/facetquarry', 'run_id': int(CONTEXT['github_run_id']), 'name': artifact_name,
             'head_sha': COMMIT, 'expired': False, 'id': 77, 'size_in_bytes': zip_size,
             'digest': 'sha256:' + zip_digest}
         cls.observation = {'observed_at': stamp(30), 'repo': 'C-X1an/facetquarry',
@@ -268,9 +269,9 @@ class TinyTransportEnvelope(unittest.TestCase):
                              'head_sha': COMMIT, 'repository': {'full_name': 'C-X1an/facetquarry'},
                              'status': 'completed', 'conclusion': 'success'},
             'jobs': {'jobs': [{'id': 88, 'run_id': int(CONTEXT['github_run_id']),
-                              'head_sha': COMMIT,
+                              'head_sha': COMMIT, 'run_attempt': 1,
                               'status': 'completed', 'conclusion': 'success'}]},
-            'artifacts': {'artifacts': [{'id': 77, 'size_in_bytes': zip_size, 'expired': False,
+            'artifacts': {'artifacts': [{'id': 77, 'name': artifact_name, 'size_in_bytes': zip_size, 'expired': False,
                 'digest': artifact['digest'], 'workflow_run': {'id': int(CONTEXT['github_run_id']),
                                                              'head_sha': COMMIT}}]}}
         cls.envelope = {'qualification_format': q.FORMAT, 'source': SOURCE, 'status': 'PASS',
@@ -326,6 +327,24 @@ class TinyTransportEnvelope(unittest.TestCase):
         observation = copy.deepcopy(self.observation)
         observation['jobs']['jobs'][0]['head_sha'] = 'f' * 40
         with self.assertRaises(ValueError): self.validate(observation=observation)
+
+    def test_job_attempt_cannot_be_reused_from_another_attempt(self):
+        for attempt in (2, True, '1', None):
+            observation = copy.deepcopy(self.observation)
+            observation['jobs']['jobs'][0]['run_attempt'] = attempt
+            with self.subTest(attempt=attempt), self.assertRaisesRegex(ValueError, 'job.*attempt'):
+                self.validate(observation=observation)
+
+    def test_artifact_name_must_bind_workflow_attempt(self):
+        other_attempt = f"reference-evidence-{CONTEXT['github_run_id']}-2"
+        observation = copy.deepcopy(self.observation)
+        observation['artifacts']['artifacts'][0]['name'] = other_attempt
+        with self.assertRaisesRegex(ValueError, 'artifact descriptor'):
+            self.validate(observation=observation)
+        envelope = copy.deepcopy(self.envelope)
+        envelope['artifact']['name'] = other_attempt
+        with self.assertRaisesRegex(ValueError, 'artifact metadata'):
+            self.validate(envelope=envelope, observation=observation)
 
     def test_observed_artifact_commit_and_job_must_match(self):
         observation = copy.deepcopy(self.observation)

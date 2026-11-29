@@ -76,10 +76,10 @@ class NativeOutputValidation(unittest.TestCase):
               'measured_interval_ns':100,'clock':{'name':'test counter','frequency_hz':10_000_000,'monotonic':True,'fallback':False,'calibration':{}}}
         return sample,meta
 
-    def measure(self,lines):
-        return benchmark.measurement('\n'.join(lines),[[{'id':'r0'}]],{'r0'},{'mode':'exact'},
+    def measure(self,lines,mode='exact',budget=2):
+        return benchmark.measurement('\n'.join(lines),[[{'id':'r0','distance':0.0}]],{'r0'},{'mode':mode,'n':3},
                                      {'queries':1,'repetitions':1,'concurrency':1,'k':1},'identity',
-                                     [{'k':1,'budget':2,'mode':'exact'}],'a'*64)
+                                     [{'k':1,'budget':budget,'mode':mode}],'a'*64)
 
     def test_response_contract_rejects_invalid_results_before_credit(self):
         mutations = [dict(hits=[{'id':'r0','distance':-1}]),
@@ -95,28 +95,47 @@ class NativeOutputValidation(unittest.TestCase):
                 result=self.measure([json.dumps(sample),json.dumps(meta)])
                 self.assertTrue(result[-1]);self.assertEqual(result[2],[])
 
+    def test_filtered_graph_work_cannot_exceed_tenant_size(self):
+        sample,meta=self.output();meta['zero_duration_count']=1
+        sample['response'].update(plan='graph',exact=False,distance_evaluations=2)
+        result=self.measure([json.dumps(sample),json.dumps(meta)],mode='graph',budget=5)
+        self.assertEqual(result[3],[2]);self.assertEqual(result[-1],[])
+        sample['response']['distance_evaluations']=4
+        result=self.measure([json.dumps(sample),json.dumps(meta)],mode='graph',budget=5)
+        self.assertEqual(result[3],[])
+        self.assertTrue(any('distance work' in error for error in result[-1]))
+
+    def test_exact_distance_must_match_independent_oracle(self):
+        sample,meta=self.output();meta['zero_duration_count']=1
+        sample['response']['hits'][0]['distance']=5e-10
+        self.assertEqual(self.measure([json.dumps(sample),json.dumps(meta)])[-1],[])
+        sample['response']['hits'][0]['distance']=1.0
+        result=self.measure([json.dumps(sample),json.dumps(meta)])
+        self.assertEqual(result[2],[])
+        self.assertTrue(any('exact oracle' in error for error in result[-1]))
+
     def test_ordering_partial_empty_and_auto_contract(self):
         sample,_=self.output();base=sample['response'];generation='a'*64
         query={'k':2,'budget':2,'mode':'graph'};eligible={'r0','r1','r2'}
         response={**base,'plan':'graph','exact':False,'eligible':3,'distance_evaluations':2,
                   'hits':[{'id':'r0','distance':1.0},{'id':'r1','distance':1.0}]}
-        self.assertEqual(benchmark.validate_response(response,query,generation,eligible)[0],['r0','r1'])
+        self.assertEqual(benchmark.validate_response(response,query,generation,eligible,3)[0],['r0','r1'])
         for hits in ([{'id':'r1','distance':1.0},{'id':'r0','distance':1.0}],
                      [{'id':'r0','distance':2.0},{'id':'r1','distance':1.0}]):
             with self.assertRaisesRegex(ValueError,'ordering'):
-                benchmark.validate_response({**response,'hits':hits},query,generation,eligible)
+                benchmark.validate_response({**response,'hits':hits},query,generation,eligible,3)
         for mode in ('exact','graph','postfilter','auto'):
             empty={**base,'eligible':0,'hits':[],'distance_evaluations':0}
-            self.assertEqual(benchmark.validate_response(empty,{**query,'mode':mode},generation,set()),([],0))
+            self.assertEqual(benchmark.validate_response(empty,{**query,'mode':mode},generation,set(),3),([],0))
         partial={**response,'plan':'exact','status':'budget_exhausted'}
-        self.assertEqual(benchmark.validate_response(partial,{**query,'mode':'exact'},generation,eligible)[1],2)
+        self.assertEqual(benchmark.validate_response(partial,{**query,'mode':'exact'},generation,eligible,3)[1],2)
         # A selected approximate method may terminate normally with fewer than k hits.
         short={**response,'hits':[],'distance_evaluations':1}
-        self.assertEqual(benchmark.validate_response(short,query,generation,eligible),([],1))
+        self.assertEqual(benchmark.validate_response(short,query,generation,eligible,3),([],1))
         for count,plan,exact in ((256,'exact',True),(257,'graph',False)):
             allowed={f'r{i}' for i in range(count)}
             answer={**base,'eligible':count,'plan':plan,'exact':exact,'distance_evaluations':count}
-            self.assertEqual(benchmark.validate_response(answer,{'k':1,'budget':300,'mode':'auto'},generation,allowed)[1],count)
+            self.assertEqual(benchmark.validate_response(answer,{'k':1,'budget':300,'mode':'auto'},generation,allowed,count)[1],count)
 
     def test_zero_duration_is_retained_and_count_must_match(self):
         sample,meta=self.output();meta['zero_duration_count']=1

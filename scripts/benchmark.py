@@ -171,7 +171,7 @@ def group_collection(summaries, actual_ids, selected_ids, observed_order, select
     return {'group_samples': sampled, 'group_complete': complete, 'observed_cell_order': observed_order}
 
 
-def validate_response(response,query,generation,eligible_ids):
+def validate_response(response,query,generation,eligible_ids,tenant_count):
     if not isinstance(response,dict) or not isinstance(response.get('hits'),list):raise ValueError('invalid response/hits')
     if type(response.get('schema_version')) is not int or response['schema_version']!=1:raise ValueError('invalid response schema')
     if not isinstance(generation,str) or len(generation)!=64 or any(c not in '0123456789abcdef' for c in generation) or response.get('generation')!=generation:raise ValueError('response generation mismatch')
@@ -198,7 +198,8 @@ def validate_response(response,query,generation,eligible_ids):
     if response.get('plan')!=plan:raise ValueError('response plan mismatch')
     if type(response.get('exact')) is not bool or response['exact']!=(plan=='exact' and status=='complete'):raise ValueError('invalid exact label')
     count=response.get('distance_evaluations')
-    if type(count) is not int or not len(hits)<=count<=query['budget']:raise ValueError('invalid/overspent distance work')
+    if type(count) is not int or not len(hits)<=count<=min(query['budget'],tenant_count):
+        raise ValueError('invalid/overspent distance work')
     if eligible==0 and (status!='complete' or count!=0):raise ValueError('invalid empty response')
     if status=='budget_exhausted' and count!=query['budget']:raise ValueError('exhausted response did not consume supplied budget')
     if plan=='exact':
@@ -222,13 +223,17 @@ def measurement(stdout,truths,eligible_ids,cell,config,identity,queries,generati
             if type(repetition) is not int or not 0<=repetition<config['repetitions']:raise ValueError('repetition invalid')
             if (qid,repetition) in seen:raise ValueError('duplicate sample')
             if type(duration) is not int or duration<0:raise ValueError('invalid duration')
-            target={value['id'] for value in truths[qid]};response=item.get('response')
+            expected=truths[qid]
+            target={value['id'] for value in expected};response=item.get('response')
             if response is None:
                 errors.append(str(item.get('error','missing response')));recall=None
             else:
                 if item.get('error') is not None:raise ValueError('sample has both response and error')
-                ids,count=validate_response(response,queries[qid],generation,eligible_ids)
-                if response['exact'] and ids!=[value['id'] for value in truths[qid]]:raise ValueError('exact oracle mismatch')
+                ids,count=validate_response(response,queries[qid],generation,eligible_ids,cell['n'])
+                if response['exact'] and (ids!=[value['id'] for value in expected] or any(
+                        not math.isclose(hit['distance'],want['distance'],rel_tol=1e-12,abs_tol=1e-9)
+                        for hit,want in zip(response['hits'],expected))):
+                    raise ValueError('exact oracle mismatch')
                 recall=len(set(ids) & target)/len(target) if target else None
                 work.append(count)
             seen.add((qid,repetition));item['recall_at_k']=recall;samples.append(item);timings.append(duration)
