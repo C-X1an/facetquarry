@@ -743,6 +743,18 @@
     "verification/published/nov30-secret-scan-stderr.txt",
     "verification/published/nov30-secret-scan-stdout.txt",
     "verification/published/nov30-tree-audit-receipt.json",
-    "verification/published/nov30-tree-audit-stdout.gz"
+    "verification/published/nov30-tree-audit-stdout.gz",
+    "verification/published/nov30-reference-v2-empty-stream.txt",
+    "verification/published/nov30-reference-v2-experimental-verification.json",
+    "verification/published/nov30-reference-v2-export-audit.json",
+    "verification/published/nov30-reference-v2-lock-controls-receipt.json",
+    "verification/published/nov30-reference-v2-lock-controls-stdout.txt",
+    "verification/published/nov30-reference-v2-lock-controls.json",
+    "verification/published/nov30-reference-v2-reviewed-allowlist.json.gz",
+    "verification/published/nov30-reference-v2-secret-scan-receipt.json",
+    "verification/published/nov30-reference-v2-secret-scan-stderr.txt",
+    "verification/published/nov30-reference-v2-secret-scan-stdout.txt",
+    "verification/published/nov30-reference-v2-tree-audit-receipt.json",
+    "verification/published/nov30-reference-v2-tree-audit-stdout.gz"
   ]
 }

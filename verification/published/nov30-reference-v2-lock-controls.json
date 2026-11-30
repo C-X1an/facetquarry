@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "evidence_type": "integrity_controls",
+  "source": "6c8dff8903cc88c4aaf5a8a02a15df6f8f3a8e7a36c06860eb3198185df619f0",
+  "status": "PASS",
+  "commit": "a2a9a5059ecb480cd977020854855cc8ebcb2e87",
+  "receipt": {
+    "path": "verification/published/nov30-reference-v2-lock-controls-receipt.json",
+    "sha256": "2148b81195847dac6edd78355035ec4322c0020e642dc45a17afeda77c09d0c6"
+  },
+  "stdout": {
+    "path": "verification/published/nov30-reference-v2-lock-controls-stdout.txt",
+    "sha256": "c3075854e3b085775350f147225ddf45ec019745ba934c2c0de70e08b399e03b"
+  },
+  "stderr": {
+    "path": "verification/published/nov30-reference-v2-empty-stream.txt",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

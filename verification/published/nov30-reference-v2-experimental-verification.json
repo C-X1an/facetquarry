@@ -1,0 +1,58 @@
+{
+  "technical_commit": "a2a9a5059ecb480cd977020854855cc8ebcb2e87",
+  "source": "6c8dff8903cc88c4aaf5a8a02a15df6f8f3a8e7a36c06860eb3198185df619f0",
+  "release_qualification": false,
+  "completed_export_scope": {
+    "tracked_files": 742,
+    "commits": 94,
+    "secret_findings": 0,
+    "gate_evidence": {
+      "path": "verification/published/nov30-reference-v2-export-audit.json",
+      "sha256": "48093d78b6466aad2c6d213ebd461222b42600833231e89e554d26c0ad891832",
+      "kind": "export_audit"
+    },
+    "git_scope": "captured local public-tree refs and exact technical commit"
+  },
+  "developmental_controls": {
+    "focused": {
+      "passed": 68,
+      "skipped": 0,
+      "receipt": "20261130T134951Z-3464ecf695",
+      "stderr_sha256": "e0eba2f7757d59f58d68a60abea9bd83fb2b56d582d0901346086860351e900b"
+    },
+    "transport_progress": {
+      "passed": 8,
+      "skipped": 0,
+      "receipt": "20261130T135004Z-9cb833f7fb",
+      "stderr_sha256": "7128df3ffb31ce09c7990fdd48089669ffab2d7df4c6d250ec67a9503148c4b1"
+    },
+    "combined_attempt": {
+      "status": "FAIL",
+      "reason": "timeout",
+      "receipt": "20261130T104633Z-8c6d90b456"
+    }
+  },
+  "historical_native_smoke_replay": {
+    "historical_benchmark_source": "4923b6544b456a5c9cbb91239ee22925551910f087cd4ad781ed919494f5e799",
+    "cells": 21,
+    "baseline_cells": 3,
+    "samples": 672,
+    "checked_statistical_outputs": 2,
+    "changed_metric_refused": true,
+    "changed_aggregate_refused": true,
+    "receipt": "20261130T104633Z-bbc7ba857d",
+    "stdout_sha256": "cb5afcb1a0ae016dc6142cc45e735663ff40ab9a04a5e02ca1e0689dc69c6ae1",
+    "new_measurements": false,
+    "scope": "Previously measured smoke data. Current replay implementation."
+  },
+  "exact_lock_negative_controls": {
+    "path": "verification/published/nov30-reference-v2-lock-controls.json",
+    "sha256": "6b6be2c26b96c19380dcce4589ac8ec352fdf5f0df2f7c006f7b0e6673832aa8",
+    "kind": "integrity_controls"
+  },
+  "pinned_linux_current_verify": "NOT RUN",
+  "online_vulnerability_scan": "NOT RUN",
+  "full_benchmark_matrix": "NOT RUN",
+  "browser_inspector": "BLOCKED",
+  "owner_walkthrough": "NOT RUN"
+}
