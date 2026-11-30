@@ -40,6 +40,9 @@ STRICT = 'facetquarry/internal/strictjson'
 CLI = 'facetquarry/cmd/facetquarry'
 GO_TEST_PACKAGES = {ENGINE, STRICT, CLI, 'facetquarry/cmd/fqbench'}
 REFERENCE_DRIVER = 'go version go1.27.3 linux/amd64'
+REVIEW_MODELS = {'gpt-6.1-sol', 'gpt-6-sol'}
+REVIEW_SCOPE = {'claims', 'source', 'tests', 'machine_receipts'}
+REVIEW_SEVERITIES = {'critical', 'high', 'medium', 'low'}
 GO_SETTINGS = ('GOVERSION', 'GOOS', 'GOARCH', 'GOHOSTOS', 'GOHOSTARCH', 'GOTOOLCHAIN',
                'GOFLAGS', 'GOWORK', 'GOMOD', 'GOROOT', 'GOTOOLDIR')
 GO_CASES = {
@@ -666,6 +669,123 @@ def oracle_observation(record, identity, root):
     oracle_cases(body, checkout)
 
 
+def review_git(root, *args):
+    result = subprocess.run(['git', '--no-replace-objects', *args], cwd=root, capture_output=True, timeout=15)
+    require(result.returncode == 0 and len(result.stdout) <= 4 * 1024 * 1024,
+            'review Git evidence unavailable or outside admission')
+    return result.stdout
+
+
+def review_session(session, phase, identity, root, model):
+    cmd, stdout, _ = recorded_command(session, root, identity)
+    argv = ['codex', '-a', 'never', 'exec', '--ignore-user-config', '--ephemeral', '--sandbox', 'read-only',
+            '--disable', 'shell_tool', '--disable', 'multi_agent', '--model', model, '--json', '-']
+    require(cmd['command'] == argv and cmd['commit_before'] == cmd['commit'] and cmd['git_status_before'] == ''
+            and 'AC-021' in cmd['requirements'], 'qualifying independent read-only command differs')
+    prompt = artifact(session['stdin'], root)
+    require(0 < len(prompt) <= 4 * 1024 * 1024 and cmd['retained_stdin'] == {
+        'sha256': hashlib.sha256(prompt).hexdigest(), 'bytes': len(prompt)}, 'review input differs from captured stdin')
+    request = json.loads(prompt, object_pairs_hook=unique_object)
+    require(request['phase'] == phase and request['source'] == identity and request['commit'] == cmd['commit']
+            and request['scope'] == sorted(REVIEW_SCOPE), 'review input source, phase or coverage differs')
+    events = [json.loads(line, object_pairs_hook=unique_object) for line in stdout.splitlines() if line.strip()]
+    kinds = [event['type'] for event in events]
+    require(kinds == ['thread.started', 'turn.started', 'item.completed', 'turn.completed']
+            and events[2]['item']['type'] == 'agent_message' and nonempty(events[0]['thread_id']),
+            'review capture lacks one complete independent response')
+    response = json.loads(events[2]['item']['text'], object_pairs_hook=unique_object)
+    require(response['phase'] == phase and response['commit'] == cmd['commit'] and response['source'] == identity
+            and response['scope'] == sorted(REVIEW_SCOPE) and response['excluded'] == []
+            and isinstance(response['limitations'], list) and all(nonempty(item) for item in response['limitations']),
+            'review response source, coverage or limitations missing')
+    start, end = (reference_qualification.timestamp(cmd[key]) for key in ('started_at', 'ended_at'))
+    require(start < end, 'review session timestamps are inconsistent')
+    return cmd, request, response, events[0]['thread_id'], start, end
+
+
+def review_materials(request, cmd, identity, root):
+    materials = request['materials']
+    require(set(materials) == REVIEW_SCOPE and all(isinstance(rows, list) and 0 < len(rows) <= 64
+            for rows in materials.values()), 'review input material groups missing')
+    for kind in ('claims', 'source', 'tests'):
+        names = set()
+        for row in materials[kind]:
+            name = row['path']
+            require(public_audit.path_name(name) and not public_audit.private_path(name) and name not in names,
+                    'review file path invalid or reused')
+            names.add(name)
+            require(review_git(root, 'show', cmd['commit'] + ':' + name) == row['text'].encode('utf-8'),
+                    'review input material differs from its reviewed commit')
+        require((kind == 'claims' and 'ACCEPTANCE_SPEC.md' in names)
+                or (kind == 'source' and any(name.endswith(('.go', '.py')) and not name.endswith('_test.go')
+                                             and not name.startswith('tests/') for name in names))
+                or (kind == 'tests' and any(name.startswith('tests/') or name.endswith('_test.go') for name in names)),
+                'review material does not cover the declared group')
+    for item in materials['machine_receipts']:
+        observed, out, err = recorded_command(item['record'], root, identity)
+        require(observed == item['receipt'] and observed['commit'] == cmd['commit']
+                and out == item['stdout'].encode('utf-8') and err == item['stderr'].encode('utf-8')
+                and reference_qualification.timestamp(observed['ended_at']) <= reference_qualification.timestamp(cmd['started_at']),
+                'review machine material differs from its recorded command or chronology')
+
+
+def review_observation(record, identity, root):
+    require(isinstance(record.get('initial'), dict) and isinstance(record.get('closure'), dict),
+            'digest-bound review session evidence missing')
+    reviewer = record['reviewer']
+    require(reviewer in REVIEW_MODELS, 'independent reviewer model is outside the authorized scope')
+    baseline = record['baseline_source']
+    require(re.fullmatch('[0-9a-f]{64}', baseline), 'invalid initial review source')
+    first, request, found, first_session, _, first_end = review_session(record['initial'], 'initial', baseline, root, reviewer)
+    final, followup, closed, final_session, final_start, _ = review_session(record['closure'], 'closure', identity, root, reviewer)
+    require(first_session != final_session and first_end < final_start and final['commit'] == record['commit'],
+            'review sessions must be separate and ordered at the release candidate')
+    review_git(root, 'merge-base', '--is-ancestor', first['commit'], final['commit'])
+    review_git(root, 'merge-base', '--is-ancestor', final['commit'], 'HEAD')
+    for material, command, source in ((request, first, baseline), (followup, final, identity)):
+        review_materials(material, command, source, root)
+    require(followup['initial_stdout_sha256'] == first['stdout_sha256'] and followup['initial_response'] == found,
+            'closure used different initial findings')
+    diff = review_git(root, 'diff', '--binary', '--no-ext-diff', '--no-textconv', '--no-renames', first['commit'], final['commit'], '--')
+    require(followup['repair_patch'].encode('utf-8') == diff, 'reviewed repair patch differs from the committed repair')
+    findings = found['findings']
+    require(isinstance(findings, list) and len(findings) <= 100 and all(
+        re.fullmatch(r'F-[0-9]{3}', row['id']) and row['severity'] in REVIEW_SEVERITIES and nonempty(row['detail'])
+        and type(row['material']) is bool and (row['material'] or row['severity'] not in ('critical', 'high'))
+        and isinstance(row['reruns'], list) and len(row['reruns']) <= 16 and all(
+            isinstance(argv, list) and argv and all(nonempty(arg) for arg in argv) for argv in row['reruns'])
+        for row in findings), 'review findings missing severity, disposition scope or affected commands')
+    ids = {row['id'] for row in findings}
+    disposition = closed['dispositions']
+    require(len(ids) == len(findings) and isinstance(disposition, dict) and disposition.keys() == ids
+            and isinstance(record['reruns'], dict) and record['reruns'].keys() == {f['id'] for f in findings if f['material']},
+            'review findings, dispositions or required rerun coverage differ')
+    closure_inputs = [item['record'] for item in followup['materials']['machine_receipts']]
+    if record['reruns']:
+        committed = reference_qualification.timestamp(review_git(root, 'show', '-s', '--format=%cI', final['commit']).decode().strip())
+        require(first_end <= committed <= final_start, 'repair commit chronology differs')
+    for finding in findings:
+        fid = finding['id']
+        end = disposition[fid]
+        require(nonempty(end['detail']), 'review disposition rationale missing')
+        if finding['material']:
+            refs = record['reruns'][fid]
+            require(diff and end['status'] == 'verified_fixed' and isinstance(refs, list)
+                    and 0 < len(refs) == len(finding['reruns']), 'material repair or affected rerun missing')
+            observed = []
+            for ref, argv in zip(refs, finding['reruns'], strict=True):
+                require(ref in closure_inputs, 'affected rerun streams were missing from the closure input')
+                rerun, _, _ = recorded_command(ref, root, identity)
+                start, finish = (reference_qualification.timestamp(rerun[key]) for key in ('started_at', 'ended_at'))
+                require(rerun['command'] == argv and rerun['commit_before'] == rerun['commit'] == final['commit']
+                        and rerun['git_status_before'] == '' and committed <= start < finish <= final_start,
+                        'affected test rerun differs from the repaired commit or chronology')
+                observed.append(rerun['stdout_sha256'])
+            require(end['rerun_stdout_sha256'] == observed, 'closure did not bind the observed test reruns')
+        else:
+            require(end['status'] == 'documented' and end['rerun_stdout_sha256'] == [], 'nonmaterial disposition differs')
+
+
 def validate_record(record: dict, kind: str, identity: str) -> list[str]:
     errors = []
     if not isinstance(record, dict):
@@ -719,7 +839,7 @@ def validate_record(record: dict, kind: str, identity: str) -> list[str]:
             errors.append('fresh supported checkout qualification incomplete')
     if kind == 'review':
         if (record.get('initially_read_only') is not True or record.get('independent') is not True
-                or not nonempty(record.get('reviewer')) or not nonempty(record.get('findings_artifact'))
+                or not nonempty(record.get('reviewer'))
                 or record.get('unresolved_critical_high') != [] or record.get('fixes_verified') is not True):
             errors.append('independent review schema or disposition incomplete')
     if kind == 'resource':
@@ -789,6 +909,8 @@ def validate_reference(ref: dict, identity: str, root: Path, expected_kind: str 
             toolchain_observation(record, identity, root)
         elif kind == 'oracle_summary':
             oracle_observation(record, identity, root)
+        elif kind == 'review':
+            review_observation(record, identity, root)
         elif kind == 'resource':
             resource_observation(record, identity, root, bundle_cache)
         elif kind == 'fresh_checkout':

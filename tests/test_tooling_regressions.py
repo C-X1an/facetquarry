@@ -177,7 +177,7 @@ class ReleaseEvidence(unittest.TestCase):
         data=self.complete()
         # These fixtures lack the corresponding execution or transport proof.
         for key,kind in release_gate.GATE_KINDS.items():
-            if kind not in ('benchmark_coverage', 'resource', 'export_audit', 'toolchain'):
+            if kind not in ('benchmark_coverage', 'resource', 'export_audit', 'toolchain', 'review'):
                 for ref in data['gate_evidence'][key]:
                     self.assertEqual(release_gate.validate_reference(ref,IDENTITY,self.root,kind),[])
         errors=release_gate.assess(data,IDENTITY,self.root)
@@ -185,8 +185,98 @@ class ReleaseEvidence(unittest.TestCase):
         self.assertTrue(any('reader profiles1/4/16' in e for e in errors))
         global_errors=[e for e in errors if not e.startswith('AC-')]
         self.assertTrue(all(e.startswith(('full_benchmark_complete:', 'resource_inventory_complete:',
-                                         'public_export_audited:', 'supported_toolchain:'))
+                                         'public_export_audited:', 'supported_toolchain:', 'independent_review_complete:'))
                             for e in global_errors))
+
+    def test_independent_review_checks_captures_and_reruns_in_order(self):
+        # Schema fixtures only. The Git observations are injected; no real reviewer
+        # run, review completion, or test campaign is claimed by this unit.
+        model = 'gpt-6.1-sol'
+        review_argv = ['codex', '-a', 'never', 'exec', '--ignore-user-config', '--ephemeral', '--sandbox', 'read-only',
+                       '--disable', 'shell_tool', '--disable', 'multi_agent', '--model', model, '--json', '-']
+        scope = sorted(release_gate.REVIEW_SCOPE)
+        old_commit, new_commit = '1' * 40, '2' * 40
+        old_source = 'b' * 64
+        argv = ['make', 'test']
+        repair = 'unit patch\n'
+
+        def packet(name, source, commit, command, out, start, end, prompt=None):
+            record = self.stream_record(name, command, out)
+            path = self.root / record['receipt']['path']
+            receipt = json.loads(path.read_bytes())
+            receipt.update(source_before=source, source_after=source, commit_before=commit, commit=commit,
+                           git_status_before='', requirements=['AC-021'],
+                           started_at=f'2026-11-29T10:{start:02d}:00Z', ended_at=f'2026-11-29T10:{end:02d}:00Z')
+            if prompt is not None:
+                data = json.dumps(prompt).encode()
+                record['stdin'] = self.stream_ref(name+'-stdin.txt', data)
+                receipt['retained_stdin'] = {'sha256': record['stdin']['sha256'], 'bytes': len(data)}
+            record['receipt'] = self.ref(receipt, name=name+'-receipt.json')
+            return record, receipt
+
+        def capture(phase, source, commit, name, response, materials, start, end, **extra):
+            common = dict(phase=phase, source=source, commit=commit, scope=scope)
+            body = dict(common, limitations=['Trusted-host evidence fixture.'], excluded=[], **response)
+            events = [{'type':'thread.started','thread_id': name}, {'type':'turn.started'},
+                      {'type':'item.completed','item':{'type':'agent_message','text':json.dumps(body)}},
+                      {'type':'turn.completed'}]
+            out = b'\n'.join(json.dumps(event).encode() for event in events) + b'\n'
+            request = dict(common, materials=materials, **extra)
+            ref, receipt = packet(name, source, commit, review_argv, out, start, end, request)
+            return ref, receipt, body
+
+        def materials(name, observed, captured):
+            return {'claims':[{'path':'ACCEPTANCE_SPEC.md','text':'claims'}],
+                    'source':[{'path':'cmd/facetquarry/main.go','text':'source'}],
+                    'tests':[{'path':'tests/test_tooling_regressions.py','text':'tests'}],
+                    'machine_receipts':[{'record':observed,'receipt':captured,'stdout':name,'stderr':''}]}
+
+        baseline_record, baseline_receipt = packet('before', old_source, old_commit, argv, b'before\n', 0, 1)
+        rerun, rerun_receipt = packet('after', IDENTITY, new_commit, argv, b'after\n', 5, 6)
+        findings = {'findings':[{'id':'F-001','severity':'high','detail':'Record typed observations.',
+                                 'material':True,'reruns':[argv]}]}
+        initial, first, first_body = capture('initial', old_source, old_commit, 'first', findings,
+                                            materials('before\n', baseline_record, baseline_receipt), 1, 3)
+        resolution = {'dispositions':{'F-001':{'status':'verified_fixed','detail':'Confirmed affected run.',
+                                                'rerun_stdout_sha256':[rerun_receipt['stdout_sha256']]}}}
+        closure_fields = dict(initial_stdout_sha256=first['stdout_sha256'], initial_response=first_body,
+                              repair_patch=repair)
+        final, _, _ = capture('closure', IDENTITY, new_commit, 'final', resolution,
+                              materials('after\n', rerun, rerun_receipt), 6, 7, **closure_fields)
+        summary = dict(schema_version=1, evidence_type='review', source=IDENTITY, status='PASS', commit=new_commit,
+                       initially_read_only=True, independent=True, reviewer=model, fixes_verified=True,
+                       unresolved_critical_high=[], baseline_source=old_source, initial=initial,
+                       closure=final, reruns={'F-001':[rerun]})
+
+        def git_observation(root, verb, *args):
+            if verb == 'merge-base':
+                return b''
+            if verb == 'diff':
+                return repair.encode()
+            if args[0] == '-s':
+                return b'2026-11-29T10:04:00Z\n'
+            return {'ACCEPTANCE_SPEC.md':b'claims', 'cmd/facetquarry/main.go':b'source',
+                    'tests/test_tooling_regressions.py':b'tests'}[args[0].split(':', 1)[1]]
+
+        with patch.object(release_gate, 'review_git', side_effect=git_observation):
+            self.assertEqual(release_gate.validate_reference(self.ref(summary, 'review'), IDENTITY, self.root), [])
+            bad = dict(summary, reruns={})
+            self.assertIn('required rerun coverage', release_gate.validate_reference(self.ref(bad, 'review'), IDENTITY, self.root)[0])
+            wrong_input = dict(final, stdin=initial['stdin'])
+            bad = dict(summary, closure=wrong_input)
+            self.assertIn('captured stdin', release_gate.validate_reference(self.ref(bad, 'review'), IDENTITY, self.root)[0])
+            bad = dict(summary, baseline_source=IDENTITY)
+            self.assertIn('committed command receipt', release_gate.validate_reference(self.ref(bad, 'review'), IDENTITY, self.root)[0])
+            wrong, wrong_receipt = packet('wrong', IDENTITY, new_commit, ['make', 'fmt'], b'fmt\n', 5, 6)
+            bad_final, _, _ = capture('closure', IDENTITY, new_commit, 'wrong-command', resolution,
+                                      materials('fmt\n', wrong, wrong_receipt), 6, 7, **closure_fields)
+            bad = dict(summary, closure=bad_final, reruns={'F-001':[wrong]})
+            self.assertIn('affected test rerun differs', release_gate.validate_reference(self.ref(bad, 'review'), IDENTITY, self.root)[0])
+            early, early_receipt = packet('early', IDENTITY, new_commit, argv, b'early\n', 2, 3)
+            bad_final, _, _ = capture('closure', IDENTITY, new_commit, 'early-rerun', resolution,
+                                      materials('early\n', early, early_receipt), 6, 7, **closure_fields)
+            bad = dict(summary, closure=bad_final, reruns={'F-001':[early]})
+            self.assertIn('affected test rerun differs', release_gate.validate_reference(self.ref(bad, 'review'), IDENTITY, self.root)[0])
 
     def test_generic_command_does_not_prove_any_locked_criterion(self):
         errors=release_gate.assess(self.complete(),IDENTITY,self.root)

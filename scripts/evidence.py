@@ -4,6 +4,7 @@ Receipts prove execution provenance within a trusted host, not independent attes
 """
 from __future__ import annotations
 import argparse
+from contextlib import ExitStack
 import datetime as dt
 import hashlib
 import json
@@ -17,6 +18,8 @@ import sys
 import time
 import uuid
 from common import ROOT, environment, source_hash
+
+MAX_RETAINED_STDIN = 4 * 1024 * 1024
 
 def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -60,6 +63,7 @@ def main() -> int:
     p.add_argument('--timeout', type=int, default=600)
     p.add_argument('--progress-file', type=Path)
     p.add_argument('--progress-seconds', type=int, default=30)
+    p.add_argument('--stdin-file', type=Path, help='Retain a bounded public-safe command input verbatim')
     p.add_argument('command', nargs=argparse.REMAINDER)
     a = p.parse_args(); command = a.command
     if not 1 <= a.progress_seconds <= 60: p.error('progress interval must be1..60seconds')
@@ -84,9 +88,25 @@ def main() -> int:
             versions[name] = r.stdout.strip() if r.returncode == 0 else 'UNAVAILABLE'
         except (OSError, subprocess.TimeoutExpired): versions[name] = 'UNAVAILABLE'
     monotonic = time.monotonic(); reason = None; last_progress = monotonic; updates = 0; progress_error = None
-    with stdout.open('wb') as out, stderr.open('wb') as err:
+    stdin_record = None
+    with stdout.open('wb') as out, stderr.open('wb') as err, ExitStack() as handles:
         try:
-            proc = subprocess.Popen(invocation, cwd=ROOT, env=command_env, stdout=out, stderr=err, start_new_session=(os.name == 'posix'))
+            child_stdin = None
+            if a.stdin_file is not None:
+                with a.stdin_file.open('rb') as source:
+                    raw_input = source.read(MAX_RETAINED_STDIN + 1)
+                if len(raw_input) > MAX_RETAINED_STDIN:
+                    raise ValueError('requested stdin exceeds retention admission')
+                captured = folder / 'stdin.txt'
+                with captured.open('xb') as retained:
+                    retained.write(raw_input)
+                child_stdin = handles.enter_context(captured.open('rb', buffering=0))
+                if child_stdin.read(len(raw_input) + 1) != raw_input:
+                    raise ValueError('retained stdin differs before command launch')
+                child_stdin.seek(0)
+                stdin_record = {'sha256': hashlib.sha256(raw_input).hexdigest(), 'bytes': len(raw_input)}
+            proc = subprocess.Popen(invocation, cwd=ROOT, env=command_env, stdin=child_stdin, stdout=out, stderr=err,
+                                    start_new_session=(os.name == 'posix'))
             while proc.poll() is None:
                 if a.progress_file and time.monotonic() - last_progress >= a.progress_seconds:
                     last_progress = time.monotonic()
@@ -108,8 +128,15 @@ def main() -> int:
                 time.sleep(0.1)
             try: code = proc.wait(timeout=5)
             except subprocess.TimeoutExpired: terminate(proc, force=True); code = proc.wait()
+            if child_stdin is not None:
+                child_stdin.seek(0)
+                if child_stdin.read(len(raw_input) + 1) != raw_input:
+                    err.write(b'Retained stdin differs after command execution.\n')
+                    reason = reason or 'stdin_changed'
         except OSError as exc:
             code = 127; reason = type(exc).__name__; err.write(str(exc).encode())
+        except ValueError as exc:
+            code = 2; reason = type(exc).__name__; err.write(str(exc).encode())
     after = source_hash()
     record = {'schema_version': 1, 'evidence_type': 'command', 'run_id': run_id, 'category': a.category,
               'requirements': [x for x in a.requirements.split(',') if x],
@@ -127,6 +154,8 @@ def main() -> int:
         record['environment']['go_executable'] = go_before
         record['go_executable_after'] = observed_go_executable(command_env)
         record['invoked_executable'] = invocation[0]
+    if stdin_record is not None:
+        record['retained_stdin'] = stdin_record
     if a.progress_file:
         record['progress_observation'] = {'updates': updates, 'last_error': progress_error,
                                           'scope': 'Best-effort diagnostics; no qualification authority.'}
