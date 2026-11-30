@@ -1,6 +1,7 @@
 """Recorder units with explicit fake CLI results; NOT Go integration evidence."""
 import contextlib
 import base64
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -17,7 +18,7 @@ import oracle
 class OracleRawRetention(unittest.TestCase):
     def exercise(self, root, *, wrong_id=False, build_failure=False, malformed=False,
                  cli_timeout=False, oversized_output=False, cleanup_failure=False,
-                 summary_failure=False, broken_stdout=False, broken_stderr=False):
+                 summary_failure=False, broken_stdout=False, broken_stderr=False, replace_binary=False):
         calls=[]
         class BrokenWriter(io.StringIO):
             def write(self, text):raise OSError('unit console write failure')
@@ -29,6 +30,8 @@ class OracleRawRetention(unittest.TestCase):
             if cleanup_failure:raise OSError('unit cleanup failure after passing comparisons')
         def fake_cli(args, **kwargs):
             calls.append(args)
+            if args[1]=='version':
+                return subprocess.CompletedProcess(args,0,b'{"schema_version":1,"go":"go1.27.3"}',b'')
             if args[1]=='build':
                 if build_failure:raise subprocess.CalledProcessError(2,args,output=b'unit fake build failure',stderr=b'unit build stderr\xff')
                 return subprocess.CompletedProcess(args,0,b'x'*5000 if oversized_output else b'{}',b'')
@@ -38,6 +41,7 @@ class OracleRawRetention(unittest.TestCase):
             query=json.loads(Path(args[args.index('--query')+1]).read_text())
             hits=oracle.expected(corpus['records'],query,'alpha')
             if wrong_id and hits:hits[0]['id']='unit-wrong-id'
+            if replace_binary:Path(args[0]).write_bytes(b'unit replacement')
             return subprocess.CompletedProcess(args,0,json.dumps({'hits':hits,'exact':True,'status':'complete','generation':'unit-generation'}).encode(),b'')
         source_kwargs={'side_effect':RuntimeError('unit summary source failure')} if summary_failure else {'return_value':'f'*64}
         with patch.object(oracle,'ROOT',root),patch.object(oracle,'run',side_effect=fake_cli),patch.object(oracle.tempfile,'TemporaryDirectory',side_effect=temporary_directory),patch.object(oracle,'source_hash',**source_kwargs),patch.object(sys,'argv',['oracle.py','--seeds','2']),contextlib.redirect_stdout(BrokenWriter() if broken_stdout else io.StringIO()),contextlib.redirect_stderr(BrokenWriter() if broken_stderr else io.StringIO()):
@@ -48,6 +52,8 @@ class OracleRawRetention(unittest.TestCase):
         base=Path(__file__).resolve().parents[1]/'.cache/tmp';base.mkdir(parents=True,exist_ok=True)
         temp=tempfile.TemporaryDirectory(dir=base)
         root=Path(temp.name);(root/'.cache/tmp').mkdir(parents=True)
+        (root/'bin').mkdir()
+        (root/'bin'/oracle.BINARY_NAME).write_bytes(b'unit executable fixture only')
         return temp,root
 
     def test_every_success_keeps_actual_and_independent_raw_values(self):
@@ -55,13 +61,42 @@ class OracleRawRetention(unittest.TestCase):
         with temp:
             calls=self.exercise(root)
             rows=[json.loads(line) for line in (root/'.local/oracle/cases.jsonl').read_text().splitlines()]
-            self.assertEqual(len(calls),4)
+            self.assertEqual(len(calls),5)
+            self.assertEqual(calls[0][1],'version')
             self.assertEqual([r['seed'] for r in rows],[0,1])
+            raw=(root/'.local/oracle/cases.jsonl').read_bytes()
+            summary=json.loads((root/'.local/oracle/summary.json').read_bytes())
+            self.assertEqual(summary['raw_comparison_bytes'],len(raw))
+            self.assertEqual(summary['raw_comparisons_sha256'],hashlib.sha256(raw).hexdigest())
+            binary_sha=hashlib.sha256((root/'bin'/oracle.BINARY_NAME).read_bytes()).hexdigest()
+            self.assertEqual(summary['package']['sha256_before'],binary_sha)
+            self.assertEqual(summary['package']['sha256_after'],binary_sha)
             for row in rows:
                 self.assertEqual(row['actual']['hits'],row['independent_expected'])
+                for key in ('corpus','query'):
+                    self.assertEqual(row['input_sha256'][key+'.json'],hashlib.sha256(oracle.input_bytes(row[key])).hexdigest())
                 self.assertTrue(row['corpus']['records'])
                 self.assertEqual(row['query']['mode'],'exact')
                 self.assertEqual(row['status'],'PASS')
+
+    def test_executable_replacement_refuses_a_passing_summary(self):
+        temp,root=self.fixture()
+        with temp:
+            with self.assertRaisesRegex(ValueError,'executable changed'):
+                self.exercise(root,replace_binary=True)
+            summary=json.loads((root/'.local/oracle/summary.json').read_text())
+            self.assertEqual(summary['status'],'FAIL')
+            self.assertNotEqual(summary['package']['sha256_before'],summary['package']['sha256_after'])
+
+    def test_row_admission_failure_preserves_original_command_failure(self):
+        temp,root=self.fixture()
+        with temp,patch.object(oracle,'MAX_CASE_BYTES',1):
+            with self.assertRaises(subprocess.CalledProcessError) as caught:
+                self.exercise(root,build_failure=True)
+            self.assertEqual(caught.exception.returncode,2)
+            summary=json.loads((root/'.local/oracle/summary.json').read_text())
+            self.assertEqual(summary['failure']['type'],'CalledProcessError')
+            self.assertEqual(summary['raw_comparison_bytes'],0)
 
     def test_wrong_result_is_retained_before_comparison_raises(self):
         temp,root=self.fixture()

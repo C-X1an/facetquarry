@@ -5,6 +5,7 @@ contents, never by basename. gate_evidence maps required global gates to refs;
 booleans alone cannot establish review, resource or manual qualification.
 """
 from __future__ import annotations
+import base64
 import hashlib
 import io
 import json
@@ -14,7 +15,9 @@ import re
 import subprocess
 import tarfile
 from common import ROOT,source_hash
+from evidence_bundle import unique_object
 from mutation import MUTATIONS, expected_failure
+import oracle
 import public_audit
 import reference_qualification
 
@@ -558,23 +561,109 @@ def audit_export_object(git, oid, kind, label):
             'new publication evidence or commit metadata failed export review')
 
 
+def oracle_stream(record):
+    encoded = record['base64']
+    limit = oracle.MAX_CLI_STREAM_BYTES
+    require(isinstance(encoded, str) and len(encoded) <= 4 * ((limit + 2) // 3),
+            'oracle command stream exceeds admission')
+    raw = base64.b64decode(encoded, validate=True)
+    require(record['truncated'] is False
+            and type(record['observed_bytes']) is type(record['retained_bytes']) is int
+            and len(raw) == record['observed_bytes'] == record['retained_bytes'] <= limit
+            and hashlib.sha256(raw).hexdigest() == record['sha256'] == record['retained_sha256'],
+            'oracle command stream differs from capture')
+    return raw
+
+
+def oracle_case(case, seed, checkout, *, require_input_witness=True):
+    corpus, query, count = oracle.case_inputs(seed)
+    expected = oracle.expected(corpus['records'], query, 'alpha')
+    def canonical(value):
+        return json.dumps(value, sort_keys=True, allow_nan=False)
+    require(case['status'] == 'PASS' and 'error' not in case
+            and all(type(case[key]) is int and case[key] == value for key, value in {
+                'seed': seed, 'generator_seed': oracle.GENERATOR_SEED + seed, 'dimension': corpus['dimension'],
+                'records_per_tenant': count, 'hits': len(expected)}.items())
+            and canonical(case['corpus']) == canonical(corpus) and canonical(case['query']) == canonical(query)
+            and canonical(case['independent_expected']) == canonical(expected), 'oracle generated inputs or expected hits differ')
+    if require_input_witness:
+        require(case['input_sha256'] == {name: hashlib.sha256(oracle.input_bytes(value)).hexdigest()
+                                        for name, value in {'corpus.json': corpus, 'query.json': query}.items()},
+                'oracle input file bytes differ from generated inputs')
+    build, search = case['commands']
+    binary = str(checkout / 'bin/facetquarry')
+    scratch = PurePosixPath(build['command'][3]).parent
+    require(scratch.parent == checkout / '.cache/tmp' and scratch.name != '..'
+            and build['command'] == [binary, 'build', '--input', str(scratch / 'corpus.json'),
+                                     '--output', str(scratch / 'index.fq')]
+            and search['command'] == [binary, 'search', '--index', str(scratch / 'index.fq'),
+                                      '--tenant', 'alpha', '--query', str(scratch / 'query.json')],
+            'oracle CLI arguments differ from the fixed tenant and shared snapshot')
+    for command in (build, search):
+        require(type(command['exit_code']) is int and command['exit_code'] == 0 and command['status'] == 'PASS'
+                and not oracle_stream(command['stderr']), 'oracle CLI command did not pass with empty stderr')
+    construction, actual = (json.loads(oracle_stream(command['stdout']), object_pairs_hook=unique_object)
+                            for command in (build, search))
+    generation = construction['generation']
+    require(re.fullmatch('[0-9a-f]{64}', generation)
+            and all(type(construction[key]) is int and construction[key] == value for key, value in {
+                'schema_version': 1, 'dimension': corpus['dimension'], 'records': 2 * count, 'tenants': 2,
+                'seed': corpus['seed']}.items()) and actual['generation'] == case['generation'] == generation
+            and canonical(actual) == canonical(case['actual']), 'oracle CLI stdout or snapshot generation differs')
+    hits = actual['hits']
+    require(type(actual['schema_version']) is int and actual['schema_version'] == 1
+            and actual['status'] == 'complete' and actual['exact'] is True
+            and actual['plan'] == 'exact' and isinstance(hits, list) and len(hits) == len(expected)
+            and all(got['id'] == want['id'] and type(got['distance']) in (float, int)
+                    and math.isclose(got['distance'], want['distance'], rel_tol=1e-12, abs_tol=1e-9)
+                    for got, want in zip(hits, expected, strict=True)), 'raw oracle comparison failed')
+
+
+def oracle_cases(body, checkout, *, require_input_witness=True):
+    require(0 < len(body) <= oracle.MAX_COMPARISON_BYTES, 'raw oracle bytes outside admission')
+    with io.BytesIO(body) as stream:
+        for seed in range(1000):
+            row = stream.readline(oracle.MAX_CASE_BYTES + 1)
+            require(0 < len(row) <= oracle.MAX_CASE_BYTES and row.endswith(b'\n'),
+                    'raw oracle record missing or outside admission')
+            oracle_case(json.loads(row, object_pairs_hook=unique_object), seed, checkout,
+                        require_input_witness=require_input_witness)
+        require(not stream.read(1), 'raw oracle denominator differs')
+
+
 def oracle_observation(record, identity, root):
+    require(isinstance(record.get('receipt'), dict), 'source-bound oracle command evidence missing')
+    cmd, stdout, stderr = recorded_command(record, root, identity)
+    tool, *args = cmd['command']
+    suite = ['scripts/oracle.py', '--seeds', '1000']
+    checkout = PurePosixPath(cmd['cwd'])
+    require(tool in ('python', 'python3') and args in (suite, ['-B', *suite]) and not stderr
+            and checkout.is_absolute() and checkout.anchor == '/' and checkout.name
+            and '..' not in checkout.parts and str(checkout) == cmd['cwd'], 'recorded exact oracle invocation differs')
+    require(cmd['commit_before'] == cmd['commit'] and cmd['git_status_before'] == ''
+            and cmd['environment']['system'] == 'Linux' and cmd['environment']['versions']['go'] == REFERENCE_DRIVER,
+            'oracle command checkout or runtime differs')
+    binary = str(checkout / 'bin/facetquarry')
+    summary = json.loads(stdout, object_pairs_hook=unique_object)
+    package = summary['package']
+    version, = package['commands']
+    require(package['sha256_before'] == package['sha256_after']
+            and re.fullmatch('[0-9a-f]{64}', package['sha256_before'])
+            and version['command'] == [binary, 'version'] and version['status'] == 'PASS'
+            and type(version['exit_code']) is int and version['exit_code'] == 0
+            and not oracle_stream(version['stderr']), 'oracle binary witness or version command differs')
+    declared = json.loads(oracle_stream(version['stdout']), object_pairs_hook=unique_object)
+    require(type(declared['schema_version']) is int and declared['schema_version'] == 1
+            and declared['source'] == identity and declared['go'] == 'go1.27.3',
+            'oracle binary source or pinned toolchain differs')
     body = artifact(record['raw_comparisons'], root)
-    cases = [json.loads(line) for line in body.splitlines()]
-    require(len(cases) == record['seed_count'] == 1000 and [case['seed'] for case in cases] == list(range(1000))
-            and all(case.get('status') == 'PASS' and isinstance(case.get('independent_expected'), list)
-                    and isinstance(case.get('actual'), dict) and len(case['commands']) == 2
-                    and all(item.get('exit_code') == 0 and item.get('status') == 'PASS' and item['command'][1] == action
-                            for item, action in zip(case['commands'], ('build', 'search'), strict=True)) for case in cases),
-            'raw exact comparisons or CLI evidence are incomplete')
-    for case in cases:
-        actual = case['actual']
-        expected = case['independent_expected']
-        hits = actual.get('hits')
-        require(actual.get('status') == 'complete' and actual.get('exact') is True and isinstance(hits, list)
-                and len(hits) == len(expected)
-                and all(got['id'] == want['id'] and math.isclose(got['distance'], want['distance'], rel_tol=1e-12, abs_tol=1e-9)
-                        for got, want in zip(hits, expected, strict=True)), 'raw oracle comparison failed')
+    require(not validate_record(summary, 'oracle_summary', identity) and summary['failure'] is None
+            and summary['seed_count'] == record['seed_count'] == 1000
+            and summary['raw_comparisons'] == 'cases.jsonl'
+            and summary['raw_comparison_bytes'] == len(body)
+            and summary['raw_comparisons_sha256'] == hashlib.sha256(body).hexdigest(),
+            'oracle summary differs from its evidenced raw comparisons')
+    oracle_cases(body, checkout)
 
 
 def validate_record(record: dict, kind: str, identity: str) -> list[str]:
@@ -709,7 +798,7 @@ def validate_reference(ref: dict, identity: str, root: Path, expected_kind: str 
         if observations is not None:
             observations.setdefault(kind, set()).update(observed)
         return []
-    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, tarfile.TarError,
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError, tarfile.TarError,
             subprocess.SubprocessError) as error:
         return ['unreadable or invalid evidence: ' + str(error)]
 

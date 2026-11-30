@@ -20,6 +20,11 @@ from common import ROOT, run, source_hash
 # bound retained diagnostics, not common.run's in-memory capture or archived
 # histories. Actual integration executes inside the admitted results quota.
 MAX_CLI_STREAM_BYTES=4096
+MAX_CASE_BYTES=64_000
+MAX_COMPARISON_BYTES=64_000_000
+GENERATOR_SEED=20261023
+MAX_BINARY_BYTES = 64 * 1024 * 1024
+BINARY_NAME = 'facetquarry.exe' if os.name == 'nt' else 'facetquarry'
 
 def retained_stream(value):
     raw=value.encode('utf-8') if isinstance(value,str) else (b'' if value is None else bytes(value))
@@ -71,10 +76,58 @@ def expected_prepared(records:list[dict],query:dict,tenant:str)->list[dict]:
 def expected(records:list[dict],query:dict,tenant:str)->list[dict]:
     return expected_prepared(prepare_records(records),query,tenant)
 
+
+def case_inputs(seed):
+    rng = random.Random(GENERATOR_SEED + seed)
+    dimension, count = rng.randint(1, 8), rng.randint(3, 30)
+    records = []
+    for tenant in ('alpha', 'beta'):
+        for index in range(count):
+            vector = [rng.randint(-8, 8) / 3 for _ in range(dimension)]
+            if seed % 7 == 0:
+                vector = [0.0] * dimension
+            records.append({'tenant': tenant, 'id': f'r{index:03d}', 'vector': vector,
+                            'metadata': {'kind': str(index % 3), 'bucket': str(index % 2)}})
+    corpus = {'schema_version': 1, 'dimension': dimension, 'm': 4, 'ef_construction': 24,
+              'seed': seed + 1, 'build_budget': 2_000_000, 'records': records}
+    filters = {} if seed % 4 == 0 else {'kind': str(seed % 5)}
+    if seed % 4 == 3:
+        filters['bucket'] = '1'
+    query = {'vector': [rng.randint(-6, 6) / 3 for _ in range(dimension)], 'k': rng.randint(1, 10),
+             'ef': 16, 'budget': 1000, 'mode': 'exact', 'filter': filters}
+    return corpus, query, count
+
+
+def input_bytes(value):
+    return json.dumps(value).encode('ascii')
+
+
+def binary_sha256(path):
+    if not path.is_file() or path.is_symlink():
+        raise ValueError('oracle executable is not a regular file')
+    digest = hashlib.sha256()
+    size = 0
+    with path.open('rb') as stream:
+        while chunk := stream.read(65536):
+            size += len(chunk)
+            if size > MAX_BINARY_BYTES:
+                raise ValueError('oracle executable exceeds admission')
+            digest.update(chunk)
+    if size == 0:
+        raise ValueError('oracle executable is empty')
+    return digest.hexdigest()
+
+
+def write_input(path, value):
+    path.write_bytes(input_bytes(value))
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
 def main()->int:
     p=argparse.ArgumentParser();p.add_argument('--seeds',type=int,default=1000);a=p.parse_args()
     if not 1<=a.seeds<=1000:p.error('seed count must be1..1000')
-    binary=str(ROOT/'bin/facetquarry'); results=[]
+    binary=str(ROOT/'bin'/BINARY_NAME); results=[]
     out=ROOT/'.local/oracle';out.mkdir(parents=True,exist_ok=True)
     previous=[out/name for name in ('cases.jsonl','summary.json') if (out/name).exists()]
     if previous:
@@ -86,28 +139,23 @@ def main()->int:
             if not target.resolve().is_relative_to(out.resolve()):raise ValueError('oracle history escapes owned output')
             file.rename(target)
     finished=False;written=0;failure=None
+    digest = hashlib.sha256()
+    package = {'commands': []}
     try:
-        with (out/'cases.jsonl').open('x',encoding='utf-8') as retained, tempfile.TemporaryDirectory(dir=ROOT/'.cache/tmp') as d:
+        with (out/'cases.jsonl').open('xb') as retained, tempfile.TemporaryDirectory(dir=ROOT/'.cache/tmp') as d:
             tmp=Path(d)
+            package['sha256_before'] = binary_sha256(Path(binary))
+            cli([binary, 'version'], package)
             for seed in range(a.seeds):
-                rng=random.Random(20261023+seed);dim=rng.randint(1,8);n=rng.randint(3,30)
-                records=[]
-                for tenant in ('alpha','beta'):
-                    for i in range(n):
-                        vector=[rng.randint(-8,8)/3 for _ in range(dim)]
-                        if seed%7==0:vector=[0.0]*dim
-                        records.append({'tenant':tenant,'id':f'r{i:03d}','vector':vector,'metadata':{'kind':str(i%3),'bucket':str(i%2)}})
-                corpus={'schema_version':1,'dimension':dim,'m':4,'ef_construction':24,'seed':seed+1,'build_budget':2000000,'records':records}
-                filter_={} if seed%4==0 else {'kind':str(seed%5)}
-                if seed%4==3:filter_['bucket']='1'
-                query={'vector':[rng.randint(-6,6)/3 for _ in range(dim)],'k':rng.randint(1,10),'ef':16,'budget':1000,'mode':'exact','filter':filter_}
-                truth=expected(records,query,'alpha')
-                row={'seed':seed,'generator_seed':20261023+seed,'dimension':dim,'records_per_tenant':n,
+                corpus, query, count = case_inputs(seed)
+                truth=expected(corpus['records'],query,'alpha')
+                row={'seed':seed,'generator_seed':GENERATOR_SEED+seed,'dimension':corpus['dimension'],'records_per_tenant':count,
                      'hits':len(truth),'status':'FAIL','corpus':corpus,'query':query,
                      'actual':None,'independent_expected':truth,'commands':[]}
                 results.append(row)
                 try:
-                    (tmp/'corpus.json').write_text(json.dumps(corpus));(tmp/'query.json').write_text(json.dumps(query))
+                    row['input_sha256'] = {'corpus.json': write_input(tmp/'corpus.json', corpus),
+                                           'query.json': write_input(tmp/'query.json', query)}
                     snapshot=tmp/'index.fq';snapshot.unlink(missing_ok=True)
                     cli([binary,'build','--input',str(tmp/'corpus.json'),'--output',str(snapshot)],row)
                     r=cli([binary,'search','--index',str(snapshot),'--tenant','alpha','--query',str(tmp/'query.json')],row);actual=json.loads(r.stdout)
@@ -121,10 +169,18 @@ def main()->int:
                     row['error']={'type':type(error).__name__,'message':str(error)[:4096]}
                     raise
                 finally:
-                    encoded=json.dumps(row,separators=(',',':'),ensure_ascii=True)+'\n'
-                    size=len(encoded.encode())
-                    if size>64000 or written+size>64000000:raise ValueError('raw oracle comparison admission exceeded')
-                    retained.write(encoded);retained.flush();os.fsync(retained.fileno());written+=size
+                    try:
+                        encoded=(json.dumps(row,separators=(',',':'),ensure_ascii=True)+'\n').encode('ascii')
+                        size=len(encoded)
+                        if size>MAX_CASE_BYTES or written+size>MAX_COMPARISON_BYTES:raise ValueError('raw oracle comparison admission exceeded')
+                        retained.write(encoded);retained.flush();os.fsync(retained.fileno());written+=size
+                        digest.update(encoded)
+                    except BaseException as retention_error:
+                        if 'error' not in row:raise
+                        report('Oracle row retention failed: '+str(retention_error)[:1000],sys.stderr)
+            package['sha256_after'] = binary_sha256(Path(binary))
+            if package['sha256_before'] != package['sha256_after']:
+                raise ValueError('oracle executable changed during comparisons')
         finished=True
     except BaseException as error:
         failure={'type':type(error).__name__,'message':str(error)[:4096]}
@@ -134,6 +190,8 @@ def main()->int:
             summary={'schema_version':1,'evidence_type':'oracle_summary','source':source_hash(),
                      'seed_count':len(results),'status':'PASS' if failure is None and finished and len(results)==a.seeds and all(x['status']=='PASS' for x in results) else 'FAIL',
                      'failure':failure,'raw_comparison_bytes':written,'raw_comparisons':'cases.jsonl',
+                     'raw_comparisons_sha256':digest.hexdigest(),
+                     'package':package,
                      'scope':'finite exact semantic comparisons with retained generated inputs/actual/independent truth; not ANN recall or production scale'}
             (out/'summary.json').write_text(json.dumps(summary,indent=2)+'\n')
             report(json.dumps(summary),sys.stdout)

@@ -9,7 +9,7 @@ import io
 import itertools
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import random
 import shutil
 import subprocess
@@ -191,6 +191,44 @@ class ReleaseEvidence(unittest.TestCase):
     def test_generic_command_does_not_prove_any_locked_criterion(self):
         errors=release_gate.assess(self.complete(),IDENTITY,self.root)
         self.assertEqual({e.split(':',1)[0] for e in errors if e.startswith('AC-')}, {f'AC-{i:03d}' for i in range(1,25)})
+
+    def test_oracle_case_binds_fixed_tenant_inputs_and_retained_stdout(self):
+        corpus, query, count = oracle.case_inputs(0)
+        truth = oracle.expected(corpus['records'], query, 'alpha')
+        generation = 'a' * 64
+        built = {'generation': generation, 'schema_version': 1, 'dimension': corpus['dimension'],
+                 'records': 2 * count, 'tenants': 2, 'seed': corpus['seed']}
+        result = {'generation': generation, 'schema_version': 1, 'status': 'complete',
+                  'exact': True, 'plan': 'exact', 'hits': truth}
+        binary = '/fq/source/bin/facetquarry'
+        scratch = '/fq/source/.cache/tmp/tmp-unit'
+        def command(args, output):
+            return {'command': args, 'status': 'PASS', 'exit_code': 0,
+                    'stdout': oracle.retained_stream(json.dumps(output)), 'stderr': oracle.retained_stream(b'')}
+        case = {'seed': 0, 'generator_seed': oracle.GENERATOR_SEED, 'dimension': corpus['dimension'],
+                'records_per_tenant': count, 'hits': len(truth), 'status': 'PASS', 'corpus': corpus, 'query': query,
+                'input_sha256': {name: hashlib.sha256(oracle.input_bytes(value)).hexdigest()
+                                 for name, value in {'corpus.json': corpus, 'query.json': query}.items()},
+                'generation': generation, 'actual': result, 'independent_expected': truth,
+                'commands': [
+                    command([binary, 'build', '--input', scratch+'/corpus.json', '--output', scratch+'/index.fq'], built),
+                    command([binary, 'search', '--index', scratch+'/index.fq', '--tenant', 'alpha',
+                             '--query', scratch+'/query.json'], result),
+                ]}
+        checkout = PurePosixPath('/fq/source')
+        release_gate.oracle_case(case, 0, checkout)
+        changed = dict(case, actual=dict(result, hits=[]))
+        with self.assertRaisesRegex(ValueError, 'stdout or snapshot generation'):
+            release_gate.oracle_case(changed, 0, checkout)
+        changed = dict(case, query=dict(query, budget=True))
+        with self.assertRaisesRegex(ValueError, 'generated inputs'):
+            release_gate.oracle_case(changed, 0, checkout)
+        changed = dict(case, input_sha256=dict(case['input_sha256'], **{'query.json': 'b' * 64}))
+        with self.assertRaisesRegex(ValueError, 'input file bytes'):
+            release_gate.oracle_case(changed, 0, checkout)
+        case['commands'][1]['command'][5] = 'beta'
+        with self.assertRaisesRegex(ValueError, 'fixed tenant'):
+            release_gate.oracle_case(case, 0, checkout)
 
     def test_toolchain_version_claim_requires_current_compiler_and_package_evidence(self):
         data = self.complete()
