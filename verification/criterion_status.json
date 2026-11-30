@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source": "94a62d593efe04bcea1c96ee8144186b626245f7fc5461f1560cc635dbba6f67",
+  "source": "507a15a284e32a5d67b010bece5442dc6c9002fc1513806081cb1fd59c9cbe5f",
   "assessment": "EXPERIMENTAL_NOT_RELEASE_QUALIFIED",
   "supported_toolchain": false,
   "independent_review_complete": false,
@@ -115,12 +115,12 @@
     {
       "id": "AC-018",
       "status": "PASS",
-      "qualification": "The current technical tree, reachable history, licenses and secrets were audited.",
+      "qualification": "Recorded committed-tree and Gitleaks audits with identical Git scope.",
       "receipts": [
         {
-          "path": "verification/published/nov29-review-export-audit.json",
-          "kind": "export_audit",
-          "sha256": "1f372cd567b9b1974b184ef363cb679279a48dcd1ef66475e4c1a6f522ff36a4"
+          "path": "verification/published/nov30-export-audit.json",
+          "sha256": "88a63d157948aa8dd4147c36ac28264dbd1df04a7a2197c1e06ea147c314dea2",
+          "kind": "export_audit"
         }
       ]
     },
@@ -157,11 +157,11 @@
     {
       "id": "AC-024",
       "status": "PASS",
-      "qualification": "Both intentional locked-file edits were rejected and byte-exact restoration passed.",
+      "qualification": "Both intentional defects were detected and scratch files were restored byte for byte.",
       "receipts": [
         {
-          "path": "verification/published/nov29-locked-controls.json",
-          "sha256": "0e33f7a5c45eaca678c0aa8f3a227cde087d7c6d412b98272eefc8276914f9de",
+          "path": "verification/published/nov30-lock-controls.json",
+          "sha256": "544de209a026cafc2f604f0b25abd8bcf0209a03ed287b192c3aeb50f0182075",
           "kind": "integrity_controls"
         }
       ]
@@ -170,9 +170,9 @@
   "gate_evidence": {
     "public_export_audited": [
       {
-        "path": "verification/published/nov29-review-export-audit.json",
-        "kind": "export_audit",
-        "sha256": "1f372cd567b9b1974b184ef363cb679279a48dcd1ef66475e4c1a6f522ff36a4"
+        "path": "verification/published/nov30-export-audit.json",
+        "sha256": "88a63d157948aa8dd4147c36ac28264dbd1df04a7a2197c1e06ea147c314dea2",
+        "kind": "export_audit"
       }
     ]
   }

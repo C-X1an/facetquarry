@@ -731,6 +731,18 @@
     "verification/published/nov29-locked-controls.json",
     "verification/published/nov29-locked-controls-command.json",
     "verification/published/nov29-locked-controls-stdout.txt",
-    "verification/published/nov29-locked-controls-stderr.txt"
+    "verification/published/nov29-locked-controls-stderr.txt",
+    "verification/published/nov30-empty-stream.txt",
+    "verification/published/nov30-experimental-verification.json",
+    "verification/published/nov30-export-audit.json",
+    "verification/published/nov30-lock-controls-receipt.json",
+    "verification/published/nov30-lock-controls-stdout.txt",
+    "verification/published/nov30-lock-controls.json",
+    "verification/published/nov30-reviewed-allowlist.json.gz",
+    "verification/published/nov30-secret-scan-receipt.json",
+    "verification/published/nov30-secret-scan-stderr.txt",
+    "verification/published/nov30-secret-scan-stdout.txt",
+    "verification/published/nov30-tree-audit-receipt.json",
+    "verification/published/nov30-tree-audit-stdout.gz"
   ]
 }

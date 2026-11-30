@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "evidence_type": "command",
+  "run_id": "20261130T093535Z-7eab4cddd8",
+  "category": "nov30-final-export-negative-lock",
+  "requirements": [
+    "AC-024"
+  ],
+  "commit": "aaefe1f71f0e2f6c645cf1491c8bdffe3222c677",
+  "git_status": "",
+  "source_before": "507a15a284e32a5d67b010bece5442dc6c9002fc1513806081cb1fd59c9cbe5f",
+  "source_after": "507a15a284e32a5d67b010bece5442dc6c9002fc1513806081cb1fd59c9cbe5f",
+  "command": [
+    "python3",
+    "-B",
+    "scripts/integrity_negative.py"
+  ],
+  "environment": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "versions": {
+      "go": "go version go1.27.3 windows/amd64",
+      "python": "Python 3.13.14",
+      "git": "git version 2.52.0.windows.1"
+    }
+  },
+  "started_at": "2026-11-30T09:35:35.364395+00:00",
+  "ended_at": "2026-11-30T09:35:41.204297+00:00",
+  "duration_seconds": 5.2911603001412,
+  "exit_code": 0,
+  "stdout_sha256": "01482adb4eec234527beebca69132c76fcbce8b80b1be33738a39acbae7d9160",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "status": "PASS",
+  "termination_reason": null,
+  "original_receipt_sha256": "02b852ccc70b4f35ecd12050a69f3da634a83e082fdf1a9f61465bf8536cfa1d",
+  "curation": "Omitted local path fields. Capture digests unchanged."
+}

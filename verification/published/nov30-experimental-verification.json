@@ -1,0 +1,32 @@
+{
+  "technical_commit": "aaefe1f71f0e2f6c645cf1491c8bdffe3222c677",
+  "source": "507a15a284e32a5d67b010bece5442dc6c9002fc1513806081cb1fd59c9cbe5f",
+  "release_qualification": false,
+  "completed_export_scope": {
+    "tracked_files": 730,
+    "commits": 89,
+    "secret_findings": 0,
+    "gate_evidence": {
+      "path": "verification/published/nov30-export-audit.json",
+      "sha256": "88a63d157948aa8dd4147c36ac28264dbd1df04a7a2197c1e06ea147c314dea2",
+      "kind": "export_audit"
+    },
+    "git_scope": "captured local public-tree refs and exact technical commit"
+  },
+  "focused_development_tests": {
+    "passed": 44,
+    "skipped": 0,
+    "receipt": "20261130T093531Z-bdda7a86e8",
+    "stream_sha256": "0ff4da2afc4ebb5a12f28d1523fd0ffc1cfb9e8a1155d14388a9d2b137648c44"
+  },
+  "exact_lock_negative_controls": {
+    "path": "verification/published/nov30-lock-controls.json",
+    "sha256": "544de209a026cafc2f604f0b25abd8bcf0209a03ed287b192c3aeb50f0182075",
+    "kind": "integrity_controls"
+  },
+  "pinned_linux_current_verify": "NOT RUN",
+  "online_vulnerability_scan": "NOT RUN",
+  "full_benchmark_matrix": "NOT RUN",
+  "browser_inspector": "BLOCKED",
+  "owner_walkthrough": "NOT RUN"
+}
