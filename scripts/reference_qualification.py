@@ -379,7 +379,7 @@ def check_inner(record, inputs, members, identity):
                 {cell['id']: cell['summary_sha256'] for cell in index}), 'recorded analyzer input digests differ')
     require(observation.get('output_sha256') == {key: record['inputs'][key]['sha256'] for key in analysis.PROOF_OUTPUTS},
             'recorded analyzer output digests differ')
-    return {'concurrency': concurrency, 'cells': index, 'provenance': provenance, 'run_context': context}
+    return {'concurrency': concurrency, 'cells': index, 'provenance': provenance, 'run_context': context, 'quota': quota}
 
 
 def create_execution(root, output):
@@ -438,7 +438,7 @@ def create_execution(root, output):
     return record
 
 
-def validate_envelope(record, root, identity, cache=None):
+def validate_envelope(record, root, identity, cache=None, *, required_members=None):
     """Verify the exact transport plus its curated execution inputs."""
     require(record.get('qualification_format') == FORMAT, 'verified reference envelope missing')
     require(record.get('source') == identity and record.get('status') == 'PASS', 'reference envelope failed or stale')
@@ -457,6 +457,8 @@ def validate_envelope(record, root, identity, cache=None):
         if cache is not None:
             cache[key] = manifest
     members = {r['path']: r for r in manifest['members'] if not r['directory']}
+    require(all(name in members and members[name]['original_sha256'] == digest
+                for name, digest in (required_members or {}).items()), 'required evidence is not in the verified bundle')
     execution_raw = decoded_ref(record['execution'], root)
     member = record['execution']['member']
     require(member in members and sha(execution_raw) == members[member]['original_sha256'], 'execution proof not bound to exact bundle member')

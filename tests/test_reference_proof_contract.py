@@ -314,7 +314,7 @@ class TinyTransportEnvelope(unittest.TestCase):
     def tearDownClass(cls):
         cls.temporary.cleanup()
 
-    def validate(self, envelope=None, observation=None):
+    def validate(self, envelope=None, observation=None, required_members=None):
         envelope = copy.deepcopy(self.envelope if envelope is None else envelope)
         raw = json_bytes(self.observation if observation is None else observation)
         (self.root / 'artifact-observation.json').write_bytes(raw)
@@ -326,12 +326,19 @@ class TinyTransportEnvelope(unittest.TestCase):
                 self.assertEqual(len(inputs[label]), members[ref['path']]['original_bytes'])
             return {'concurrency': 1, 'run_context': dict(CONTEXT)}
         with patch.object(q, 'check_inner', side_effect=checked_inner) as checked:
-            result = q.validate_envelope(envelope, self.root, SOURCE)
+            result = q.validate_envelope(envelope, self.root, SOURCE, required_members=required_members)
             checked.assert_called_once()
             return result
 
     def test_actual_tiny_bundle_and_curated_bytes_accept(self):
         self.assertEqual(self.validate()['concurrency'], 1)
+
+    def test_external_evidence_must_match_a_member_of_the_verified_bundle(self):
+        coverage = self.envelope['inputs']['coverage']
+        self.assertEqual(self.validate(required_members={coverage['member']: coverage['sha256']})['concurrency'], 1)
+        for members in ({'original/unavailable.json': coverage['sha256']}, {coverage['member']: '0' * 64}):
+            with self.subTest(members=members), self.assertRaisesRegex(ValueError, 'not in the verified bundle'):
+                self.validate(required_members=members)
 
     def test_artifact_descriptor_requires_matching_observation(self):
         envelope = copy.deepcopy(self.envelope)

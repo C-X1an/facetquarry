@@ -9,7 +9,7 @@ import hashlib
 import io
 import json
 import math
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import tarfile
 from common import ROOT,source_hash
@@ -69,11 +69,14 @@ def artifact(ref, root):
     return reference_qualification.decoded_ref(ref, root)
 
 
-def recorded_command(record, root, identity):
+def recorded_command(record, root, identity, expected_exit=0):
     cmd = json.loads(artifact(record['receipt'], root))
-    require(not validate_record(cmd, 'command', identity) and cmd.get('git_status') == ''
+    status = 'PASS' if expected_exit == 0 else 'FAIL'
+    require(type(cmd.get('exit_code')) is int and cmd['exit_code'] == expected_exit and cmd.get('status') == status
+            and not validate_record(dict(cmd, exit_code=0, status='PASS'), 'command', identity)
+            and cmd.get('git_status') == ''
             and re.fullmatch('[0-9a-f]{40}', cmd.get('commit', '')) is not None,
-            'successful committed command receipt missing')
+            'committed command receipt missing or unexpected exit')
     if 'commit' in record:
         require(cmd['commit'] == record['commit'], 'command belongs to another commit')
     streams = [artifact(record[name], root) for name in ('stdout', 'stderr')]
@@ -245,25 +248,130 @@ def test_observations(record, kind, identity, root):
     return set()
 
 
-def resource_observation(record, identity, root):
+def resource_observation(record, identity, root, bundle_cache):
     proof = json.loads(artifact(record['enforcement_record'], root))
     require(proof['schema_version'] == 1 and proof['evidence_type'] == 'resource_enforcement'
             and proof['source'] == identity and proof['status'] == 'PASS', 'enforcement record source or status differs')
-    command, stdout, _ = recorded_command(proof, root, identity)
+    method = proof.get('enforcement')
+    require(('probe' in proof and method == 'host_filesystem_quota')
+            or ('reference' in proof and method == 'approved_remote_filesystem'), 'quota probe evidence missing')
+    volume = PurePosixPath(proof['scope'])
+    require(volume.is_absolute() and volume.anchor == '/' and volume.name and '..' not in volume.parts
+            and str(volume) == proof['scope'], 'invalid enforced filesystem path')
+    image = str(volume.with_name(volume.name + '.img'))
+    cap, attempted = proof['enforced_bytes'], proof['attempted_bytes']
+    require(type(cap) is int and type(attempted) is int and 0 < cap <= 15_000_000_000 and attempted > cap,
+            'quota geometry differs')
+    disk_packet = proof['disk']
+    disk, stdout, _ = recorded_command(disk_packet, root, identity)
+    tool, *args = disk['command']
+    if args[:1] == ['-B']:
+        args = args[1:]
+    floor = ['--filesystem-free-floor', '500000000'] if method == 'approved_remote_filesystem' else []
+    require(tool in ('python', 'python3') and args[:-1] == [
+        'scripts/disk_guard.py', '--root', str(volume), '--reserve', '2000000000', *floor, '--external']
+            and PurePosixPath(args[-1]).is_absolute() and disk['cwd'] == str(volume / 'source')
+            and disk['environment']['system'] == 'Linux', 'live disk inventory invocation differs')
     observed = json.loads(stdout)
-    require(observed['source'] == identity and observed['scope'] == proof['scope']
-            and observed['scope'] in {row['scope'] for row in record['inventory']}, 'enforced scope is missing from inventory')
-    cap, attempted = observed['enforced_bytes'], observed['attempted_bytes']
-    require(type(cap) is int and type(attempted) is int and 0 < cap <= 15_000_000_000 and attempted > cap
-            and observed['os_error'] in ('ENOSPC', 'EDQUOT'), 'OS did not deny a larger allocation on the enforced scope')
-    if observed['enforcement'] == 'approved_remote_filesystem':
-        require(record.get('approved_remote_runner') is True and observed['repository'] == 'C-X1an/facetquarry'
-                and type(observed['run_id']) is int and observed['run_id'] > 0
-                and type(observed['run_attempt']) is int and observed['run_attempt'] > 0
-                and observed['commit'] == command['commit'], 'approved named runner observation differs')
+    external_raw = artifact(proof['external_roots'], root)
+    require(hashlib.sha256(external_raw).hexdigest() == observed['external_allocation_sha256'],
+            'retained external roots differ from the disk guard input')
+    external = json.loads(external_raw)
+    require(isinstance(external, list) and all(isinstance(value, str) for value in external)
+            and len(set(external)) == len(external) and str(volume) not in external and image in external,
+            'external roots must include the quota backing image')
+    roots = [PurePosixPath(value) for value in [str(volume), *external]]
+    require(all(path.is_absolute() and path.anchor == '/' and path.name and '..' not in path.parts
+                for path in roots)
+            and set(map(str, roots)) == {str(volume), *external}
+            and all(not any(parent in roots for parent in path.parents) for path in roots),
+            'quota inventory roots overlap or are not canonical')
+    expected = [{'root': row['scope'], 'accounted_bytes': row['accounted_bytes'], 'symlinks_not_followed': []}
+                for row in record['inventory']]
+    require(observed['inventory'] == expected and {row['root'] for row in expected} == {str(volume), *external}
+            and observed['total_attributable_bytes'] == record['total_attributable_bytes']
+            and observed['admission'] == 'ALLOW' and observed['reserved_growth_bytes'] == record['reserve_bytes']
+            and observed['limit_bytes'] == 15_000_000_000 and observed['admission_ceiling_bytes'] == 12_000_000_000,
+            'live disk inventory differs from release inventory')
+    accounted = {row['root']: row['accounted_bytes'] for row in expected}
+    require(accounted[str(volume)] <= cap <= accounted[image], 'mounted usage or backing allocation differs from quota')
+    # Charge the full backing alongside the live contents and reserve the unused
+    # mount capacity. This deliberately overcounts the fixed image.
+    require(record['admitted_peak_bytes'] >= record['total_attributable_bytes'] + record['reserve_bytes']
+            + cap - accounted[str(volume)], 'unreserved filesystem growth')
+    if method == 'approved_remote_filesystem':
+        require(record.get('approved_remote_runner') is True, 'approved named runner observation missing')
+        envelope = json.loads(artifact(proof['reference'], root))
+        run_id = disk['run_id']
+        require(re.fullmatch(r'[0-9]{8}T[0-9]{6}Z-[0-9a-f]{10}', run_id), 'disk inventory run identity missing')
+        folder = f'.local/evidence/{run_id}'
+        require(disk['stdout'] == folder + '/stdout.txt' and disk['stderr'] == folder + '/stderr.txt',
+                'disk inventory streams differ from the recorded paths')
+        members = {f'{folder}/{file}': hashlib.sha256(artifact(disk_packet[label], root)).hexdigest()
+                   for label, file in (('receipt', 'receipt.json'), ('stdout', 'stdout.txt'), ('stderr', 'stderr.txt'))}
+        verified = reference_qualification.validate_envelope(envelope, root, identity, bundle_cache,
+                                                             required_members=members)
+        quota = verified['quota']
+        context = verified['run_context']
+        require(context['commit'] == disk['commit']
+                and observed['reference_reservation']['run_context'] == quota.get('profile_context', context)
+                and observed['filesystem_free_floor_bytes'] == 500_000_000
+                and observed['reference_reservation']['global_peak_bytes'] <= record['admitted_peak_bytes']
+                and quota['volume_path'] == str(volume) and quota['image_path'] == image
+                and quota['volume_file_bytes'] == cap and quota['oversized_allocation_bytes'] == attempted,
+                'approved named runner volume, allocation or commit differs')
     else:
-        require(observed['enforcement'] == 'host_filesystem_quota' and record.get('hard_quota_enforced') is True,
-                'quota enforcement method differs')
+        require(record.get('hard_quota_enforced') is True, 'host quota status missing')
+        host_quota_observation(proof, root, identity, disk, volume, image, cap, attempted)
+
+
+def host_quota_observation(proof, root, identity, disk, volume, image, cap, attempted):
+    """Read retained commands against one fixed Linux ext4 loop image."""
+    try:
+        probe, out, err = recorded_command(proof['probe'], root, identity, expected_exit=1)
+    except ValueError as error:
+        raise ValueError('quota probe command: ' + str(error)) from error
+    require(probe['command'] == ['fallocate', '-l', str(attempted), str(volume / 'quota-probe')],
+            'quota probe invocation does not target the enforced mount')
+    require(not out and err.strip() == b'fallocate: fallocate failed: No space left on device',
+            'quota probe did not retain the expected OS refusal')
+    timestamp = reference_qualification.timestamp
+    def require_matching_command(command, position):
+        begin, end = timestamp(command['started_at']), timestamp(command['ended_at'])
+        require(command['commit'] == disk['commit'] and command['cwd'] == disk['cwd']
+                and command['environment'] == disk['environment']
+                and begin < end
+                and (position != 'before' or end <= timestamp(probe['started_at']))
+                and (position != 'after' or begin >= timestamp(probe['ended_at'])),
+                'quota observation checkout, environment or time window differs')
+    require_matching_command(probe, 'probe')
+    require_matching_command(disk, 'before')
+
+    def observe(position):
+        snapshot = proof[position]
+        mount, mount_output, _ = recorded_command(snapshot['mount'], root, identity)
+        require_matching_command(mount, position)
+        require(mount['command'] == ['findmnt', '--json', '--mountpoint', str(volume), '-o', 'TARGET,FSTYPE,SOURCE'],
+                'quota mount invocation differs')
+        mounts = json.loads(mount_output)['filesystems']
+        require(len(mounts) == 1 and mounts[0]['target'] == str(volume) and mounts[0]['fstype'] == 'ext4'
+                and re.fullmatch(r'/dev/loop[0-9]+', mounts[0]['source']), 'mounted quota filesystem differs')
+
+        loop, loop_output, _ = recorded_command(snapshot['loop'], root, identity)
+        require_matching_command(loop, position)
+        argv = ['losetup', '--json', '--list', '--associated', image, '--output', 'NAME,BACK-FILE']
+        require(loop['command'] in (argv, ['sudo', '-n', *argv])
+                and json.loads(loop_output)['loopdevices'] == [{'name': mounts[0]['source'], 'back-file': image}],
+                'quota loopback backing differs')
+
+        size, size_output, _ = recorded_command(snapshot['size'], root, identity)
+        require_matching_command(size, position)
+        require(size['command'] == ['stat', '--format=%d:%i:%s', '--', image]
+                and re.fullmatch(rb'[0-9]+:[1-9][0-9]*:' + str(cap).encode(), size_output.strip()),
+                'quota backing identity or size differs')
+        return mounts[0], size_output.strip()
+
+    require(observe('before') == observe('after'), 'mounted quota or backing changed during the probe')
 
 
 def browser_observation(record, identity, root):
@@ -415,7 +523,7 @@ def validate_reference(ref: dict, identity: str, root: Path, expected_kind: str 
         elif kind == 'oracle_summary':
             oracle_observation(record, identity, root)
         elif kind == 'resource':
-            resource_observation(record, identity, root)
+            resource_observation(record, identity, root, bundle_cache)
         elif kind == 'fresh_checkout':
             fresh_checkout_observation(record, identity, root)
         elif kind == 'mutation_summary':

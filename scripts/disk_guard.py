@@ -1,6 +1,7 @@
 """Conservative workspace admission monitor, NOT an OS hard-quota mechanism."""
 from __future__ import annotations
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,6 +12,7 @@ import sys
 import time
 
 LIMIT = 15_000_000_000
+MAX_EXTERNAL_MANIFEST_BYTES = 1_000_000
 
 def is_link(path: Path) -> bool:
     return path.is_symlink() or getattr(path, 'is_junction', lambda: False)()
@@ -67,15 +69,29 @@ def admission(total: int, reserve: int, free: int, unresolved_links: bool = Fals
     floor = reserve if filesystem_floor is None else filesystem_floor
     return total >= 0 and reserve >= 0 and floor >= 0 and total+reserve <= 12_000_000_000 and free >= floor and not unresolved_links
 
+def allocation_manifest(external):
+    if external is None:
+        return [], None
+    with external.open('rb') as stream:
+        raw = stream.read(MAX_EXTERNAL_MANIFEST_BYTES + 1)
+    if len(raw) > MAX_EXTERNAL_MANIFEST_BYTES:
+        raise ValueError('external allocation manifest exceeds admission')
+    values = json.loads(raw)
+    if not isinstance(values, list) or not all(isinstance(x, str) and x for x in values):
+        raise ValueError('external allocations must be a JSON list of paths')
+    return values, hashlib.sha256(raw).hexdigest()
+
+
 def inventory_roots(root: Path, external: Path | None, progress=None) -> list[dict]:
+    values, _ = allocation_manifest(external)
+    return inventory_paths(root, values, progress)
+
+
+def inventory_paths(root, values, progress):
     # These are operator-selected attribution roots, not client input. Do not
     # resolve links before inventory: doing so would conceal an unresolved link.
     roots = [Path(os.path.abspath(root))]
-    if external:
-        values = json.loads(external.read_text())
-        if not isinstance(values, list) or not all(isinstance(x, str) and x for x in values):
-            raise ValueError('external allocations must be a JSON list of paths')
-        roots.extend(Path(os.path.abspath(value)) for value in values)
+    roots.extend(Path(os.path.abspath(value)) for value in values)
     selected = []
     for path in sorted(set(roots), key=lambda x: len(x.parts)):
         if any(path == parent or parent in path.parents for parent in selected):
@@ -105,7 +121,8 @@ def main() -> int:
             else:
                 from reference_reservation import verify
             reservation = verify(root, a.reserve, floor)
-        items=inventory_roots(root,external,lambda record: print(json.dumps(record),file=sys.stderr,flush=True))
+        values, manifest_digest = allocation_manifest(external)
+        items = inventory_paths(root, values, lambda record: print(json.dumps(record), file=sys.stderr, flush=True))
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         print(json.dumps({'admission':'REFUSE','hard_quota_enforced':False,'error':str(error)}));return 1
     total=sum(x['accounted_bytes'] for x in items)
@@ -113,6 +130,7 @@ def main() -> int:
     denied=not admission(total,a.reserve,shutil.disk_usage(root).free,unresolved,floor)
     report={'limit_bytes':LIMIT, 'admission_ceiling_bytes':12_000_000_000,
             'inventory':items, 'total_attributable_bytes':total,
+            'external_allocation_sha256': manifest_digest,
             'reserved_growth_bytes':a.reserve, 'admission':'REFUSE' if denied else 'ALLOW',
             'global_reserved_growth_bytes': a.reserve, 'filesystem_free_floor_bytes': floor,
             'reference_reservation': reservation,

@@ -175,17 +175,17 @@ class ReleaseEvidence(unittest.TestCase):
 
     def test_typed_fixture_requires_actual_reference_envelope(self):
         data=self.complete()
-        # These other typed gates remain valid. The historical benchmark
-        # fixture has no real execution/transport proof and must now fail.
+        # The benchmark and quota fixtures lack execution or transport proof.
         for key,kind in release_gate.GATE_KINDS.items():
-            if kind!='benchmark_coverage':
+            if kind not in ('benchmark_coverage', 'resource'):
                 for ref in data['gate_evidence'][key]:
                     self.assertEqual(release_gate.validate_reference(ref,IDENTITY,self.root,kind),[])
         errors=release_gate.assess(data,IDENTITY,self.root)
         self.assertTrue(any('verified reference envelope missing' in e for e in errors))
         self.assertTrue(any('reader profiles1/4/16' in e for e in errors))
         global_errors=[e for e in errors if not e.startswith('AC-')]
-        self.assertTrue(all(e.startswith('full_benchmark_complete:') for e in global_errors))
+        self.assertTrue(all(e.startswith(('full_benchmark_complete:', 'resource_inventory_complete:'))
+                            for e in global_errors))
 
     def test_generic_command_does_not_prove_any_locked_criterion(self):
         errors=release_gate.assess(self.complete(),IDENTITY,self.root)
@@ -213,9 +213,95 @@ class ReleaseEvidence(unittest.TestCase):
         data=self.complete()
         data['criteria'][19]['receipts']=data['gate_evidence']['resource_inventory_complete']
         errors=release_gate.assess(data,IDENTITY,self.root)
-        self.assertFalse(any(e.startswith('AC-020:') for e in errors))
+        self.assertTrue(any(e.startswith('AC-020:') and 'quota probe evidence missing' in e for e in errors))
         (self.root/'enforcement.json').unlink()
         self.assertTrue(any(e.startswith('AC-020:') for e in release_gate.assess(data,IDENTITY,self.root)))
+
+    def quota_fixture(self):
+        data = self.complete()
+        resource = json.loads((self.root / 'resource.json').read_bytes())
+        volume = '/owned/capacity'
+        image = volume + '.img'
+        cap, attempted = 2_300_000_000, 2_400_000_000
+        roots = json.dumps([image]).encode()
+        inventory = [{'root': path, 'accounted_bytes': size, 'symlinks_not_followed': []}
+                     for path, size in ((volume, 100), (image, cap))]
+        resource.update(inventory=[dict(row, scope=row['root']) for row in inventory],
+                        admitted_peak_bytes=6_600_000_000, total_attributable_bytes=cap + 100)
+        observed = {'inventory': inventory, 'total_attributable_bytes': cap + 100, 'admission': 'ALLOW',
+                    'limit_bytes': 15_000_000_000, 'admission_ceiling_bytes': 12_000_000_000,
+                    'reserved_growth_bytes': 2_000_000_000,
+                    'external_allocation_sha256': hashlib.sha256(roots).hexdigest()}
+        disk = self.stream_record('disk', ['python3', 'scripts/disk_guard.py', '--root', volume,
+                                  '--reserve', '2000000000', '--external', '/owned/roots.json'],
+                                  json.dumps(observed).encode())
+        snapshots = {}
+        commands = {
+            'mount': (['findmnt', '--json', '--mountpoint', volume, '-o', 'TARGET,FSTYPE,SOURCE'],
+                      json.dumps({'filesystems': [{'target': volume, 'fstype': 'ext4', 'source': '/dev/loop5'}]}).encode()),
+            'loop': (['losetup', '--json', '--list', '--associated', image, '--output', 'NAME,BACK-FILE'],
+                     json.dumps({'loopdevices': [{'name': '/dev/loop5', 'back-file': image}]}).encode()),
+            'size': (['stat', '--format=%d:%i:%s', '--', image], f'20:99:{cap}\n'.encode()),
+        }
+        for side in ('before', 'after'):
+            snapshots[side] = {name: self.stream_record(side + '-' + name, argv, stdout)
+                               for name, (argv, stdout) in commands.items()}
+        denial = b'fallocate: fallocate failed: No space left on device\n'
+        probe = self.stream_record('probe', ['fallocate', '-l', str(attempted), volume + '/quota-probe'], b'', denial)
+        def update_receipts(packets, **changes):
+            for packet in packets:
+                path = packet['receipt']['path']
+                receipt = json.loads((self.root / path).read_bytes())
+                receipt.update(cwd=volume + '/source', **changes)
+                packet['receipt'] = self.ref(receipt, name=path)
+        update_receipts([disk, *snapshots['before'].values()])
+        update_receipts([probe], status='FAIL', exit_code=1,
+                        started_at='2026-11-29T10:02:00Z', ended_at='2026-11-29T10:02:01Z')
+        update_receipts(snapshots['after'].values(), started_at='2026-11-29T10:02:02Z', ended_at='2026-11-29T10:02:03Z')
+        proof = dict(schema_version=1, evidence_type='resource_enforcement', source=IDENTITY, status='PASS',
+                     enforcement='host_filesystem_quota', scope=volume, enforced_bytes=cap, attempted_bytes=attempted,
+                     probe=probe, disk=disk, external_roots=self.stream_ref('external.json', roots), **snapshots)
+        return resource, proof
+
+    def test_quota_proof_links_attempt_mount_backing_and_live_inventory(self):
+        for change, message in ((None, None), ('wrong probe path', 'probe invocation'),
+                                ('wrong probe exit', 'probe command'),
+                                ('wrong loop', 'loopback backing'),
+                                ('changed backing', 'backing changed'),
+                                ('unbound inventory', 'inventory differs'),
+                                ('unbound manifest', 'differ from the disk guard input'),
+                                ('unreserved quota', 'unreserved filesystem growth')):
+            with self.subTest(change=change):
+                resource, proof = self.quota_fixture()
+                if change in ('wrong probe path', 'wrong probe exit'):
+                    cmd = json.loads((self.root / proof['probe']['receipt']['path']).read_bytes())
+                    if change == 'wrong probe path':
+                        cmd['command'][-1] = '/different/quota-probe'
+                    else:
+                        cmd['exit_code'] = 2
+                    proof['probe']['receipt'] = self.ref(cmd, name='probe-receipt.json')
+                elif change in ('wrong loop', 'changed backing'):
+                    packet, new_stdout = (
+                        (proof['before']['loop'], b'{"loopdevices":[{"name":"/dev/loop99","back-file":"/owned/capacity.img"}]}')
+                        if change == 'wrong loop' else (proof['after']['size'], b'20:100:2300000000\n'))
+                    packet['stdout'] = self.stream_ref(packet['stdout']['path'], new_stdout)
+                    path = packet['receipt']['path']
+                    cmd = json.loads((self.root / path).read_bytes())
+                    packet['receipt'] = self.ref(dict(cmd, stdout_sha256=packet['stdout']['sha256']), name=path)
+                elif change == 'unbound inventory':
+                    resource['inventory'][0]['accounted_bytes'] -= 1
+                    resource['total_attributable_bytes'] -= 1
+                elif change == 'unbound manifest':
+                    proof['external_roots'] = self.stream_ref('external.json', b'["/owned/capacity.img"]\n')
+                elif change == 'unreserved quota':
+                    resource['admitted_peak_bytes'] -= 1
+                resource['enforcement_record'] = self.ref(proof, 'resource_enforcement', 'enforcement.json')
+                ref = self.ref(resource, 'resource', 'resource.json')
+                errors = release_gate.validate_reference(ref, IDENTITY, self.root)
+                if message is None:
+                    self.assertEqual(errors, [])
+                else:
+                    self.assertTrue(any(message in e for e in errors), errors)
 
     def test_public_audit_fails_for_unavailable_history(self):
         (self.root/'verification').mkdir()
@@ -372,6 +458,23 @@ class ResourceInventory(unittest.TestCase):
             root=Path(directory);child=root/'child';child.mkdir();(child/'file').write_bytes(b'x'*10)
             external=root/'allocations.json';external.write_text(json.dumps([str(child),str(root)]))
             self.assertEqual(len(disk_guard.inventory_roots(root,external)),1)
+
+    def test_disk_guard_binds_the_bytes_of_the_external_allocation_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            workspace = root / 'workspace'
+            workspace.mkdir()
+            allocation = root / 'cache'
+            allocation.write_bytes(b'cached')
+            manifest = root / 'allocations.json'
+            raw = (json.dumps([str(allocation)], indent=2) + '\n').encode()
+            manifest.write_bytes(raw)
+            result = subprocess.run([sys.executable, str(ROOT / 'scripts/disk_guard.py'), '--root', str(workspace),
+                                    '--external', str(manifest), '--reserve', '0'],
+                                    check=True, capture_output=True, timeout=10)
+            facts = json.loads(result.stdout)
+            self.assertEqual(facts['external_allocation_sha256'], hashlib.sha256(raw).hexdigest())
+            self.assertEqual(facts['total_attributable_bytes'], len(b'cached'))
 
     def test_prepared_oracle_preserves_float32_order_and_distances(self):
         rng=random.Random(71)
