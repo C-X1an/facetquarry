@@ -92,6 +92,7 @@ def recorded_command(record, root, identity, expected_exit=0):
 
 
 def toolchain_observation(record, identity, root):
+    """Verify runtime observations within the trusted host and SDK boundary."""
     labels = ('driver', 'settings', 'compiler', 'packages')
     require(all(isinstance(record.get(label), dict) for label in labels),
             'pinned toolchain command evidence missing')

@@ -278,6 +278,10 @@ class ArchivedReplay(unittest.TestCase):
             result = q.archived_cells(archive, 'samples', cells, {'first'}, consume)
             self.assertEqual(result['source'], SOURCE)
             self.assertEqual(observed, [('first', [{'query': 0}])])
+            with (patch.object(q.analysis, 'MAX_COMPRESSED_SAMPLE_BYTES', len(samples) - 1),
+                  patch.object(q.bundle_tool, 'decoded', side_effect=AssertionError('decoded before admission'))):
+                with self.assertRaisesRegex(ValueError, 'archived samples exceed admission'):
+                    q.archived_cells(archive, 'samples', cells, {'first'}, consume)
             with self.assertRaisesRegex(ValueError, 'denominator'):
                 q.archived_cells(archive, 'samples', cells, set(cells), consume)
             with self.assertRaisesRegex(ValueError, 'manifest identity'):
@@ -287,6 +291,38 @@ class ArchivedReplay(unittest.TestCase):
             q.bundle_tool.pack(root, mismatch, SOURCE, COMMIT, CONTEXT['github_run_id'], ['samples'])
             with self.assertRaisesRegex(ValueError, 'summary and archived samples'):
                 q.archived_cells(mismatch, 'samples', cells, {'first'}, consume)
+
+    def test_replay_compares_raw_exact_baselines_and_every_csv_row(self):
+        from test_benchmark_analysis import SOURCE as benchmark_source, fixture
+
+        config, _, _, provenance, _, truth = fixture()
+        config.update(n=[2], dimension=1, distributions=['uniform'], correlations=['independent'],
+                      seeds=[11], selectivities=[1.0], two_facet=False, ef=[128])
+        cells = q.analysis.expected_cells(config)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = root / 'measurements'
+            data.mkdir()
+            rows = []
+            for cid, cell in cells.items():
+                _, _, summary, _, sample, _ = fixture()
+                plan = 'exact' if cell['mode'] in ('auto', 'exact') else cell['mode']
+                sample['response'].update(plan=plan, exact=plan == 'exact')
+                compressed = gzip.compress(json_bytes(sample), mtime=0)
+                summary.update(cell=cell, samples_sha256=q.sha(compressed))
+                summary['query_controls']['mode'] = cell['mode']
+                (data / f'{cid}.samples.jsonl.gz').write_bytes(compressed)
+                (data / f'{cid}.summary.json').write_bytes(json_bytes(summary))
+                row = q.analysis.analyze_cell(data, cid, cell, summary, config, provenance, benchmark_source, truth)
+                self.assertEqual(row['analysis_status'], 'PASS')
+                rows.append(q.analysis.csv_values(row))
+            bundle = root / 'measurements.bundle.xz'
+            q.bundle_tool.pack(root, bundle, benchmark_source, COMMIT, CONTEXT['github_run_id'], ['measurements'])
+            args = (bundle, 'measurements', config, provenance, benchmark_source)
+            self.assertEqual(q.replay_cells(*args, csv_bytes(rows)), {'cells': 4, 'baseline_cells': 1, 'samples': 4})
+            rows[-1]['p95_search_ns'] += 1
+            with self.assertRaisesRegex(ValueError, 'differs from replayed raw samples'):
+                q.replay_cells(*args, csv_bytes(rows))
 
 
 class TinyTransportEnvelope(unittest.TestCase):

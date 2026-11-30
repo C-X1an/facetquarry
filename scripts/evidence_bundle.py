@@ -229,8 +229,20 @@ def decoded(payload, r):
         header = base64.b64decode(r['header'], validate=True)
         trailer = base64.b64decode(r['trailer'], validate=True)
         require(len(header) <= 4096 and len(trailer) == 8, 'gzip recipe bounds invalid')
+        budget = r['original_bytes'] - len(trailer)
+        require(len(header) <= budget, 'gzip reconstruction exceeds original member size')
         c = zlib.compressobj(9, zlib.DEFLATED, -15)
-        raw = header + c.compress(payload) + c.flush() + trailer
+        restored = bytearray(header)
+        with memoryview(payload) as contents:
+            for start in range(0, len(contents), 1 << 20):
+                block = c.compress(contents[start:start + (1 << 20)])
+                require(len(restored) + len(block) <= budget, 'gzip reconstruction exceeds original member size')
+                restored.extend(block)
+        block = c.flush()
+        require(len(restored) + len(block) == budget, 'original member recovery mismatch: gzip size')
+        restored.extend(block)
+        restored.extend(trailer)
+        raw = bytes(restored)
         require(gzip_header(raw) == header, 'invalid gzip recipe header')
     else:
         raise ValueError('unsupported payload encoding')
@@ -485,7 +497,8 @@ def selected_layout(paths, records):
                 'member outside selected layout')
 
 
-def verify_stream(reader, output, *, _member_progress=None, observe_member=None, manifest_sha256=None):
+def verify_stream(reader, output, *, _member_progress=None, admit_member=None,
+                  observe_member=None, manifest_sha256=None):
     raw_manifest = transport_item(reader, 'manifest.json', MAX_MANIFEST)
     if manifest_sha256 is not None:
         require(hashlib.sha256(raw_manifest).hexdigest() == manifest_sha256, 'transport manifest identity differs')
@@ -504,6 +517,8 @@ def verify_stream(reader, output, *, _member_progress=None, observe_member=None,
         require(all(isinstance(r[k], str) and re.fullmatch('[0-9a-f]{64}', r[k])
                     for k in ('payload_sha256', 'original_sha256')), 'invalid digest metadata')
         require(not r['directory'] or r['payload_bytes'] == 0, 'nonempty directory payload')
+        if admit_member is not None:
+            admit_member(r)
         total += r['original_bytes']
         payload_total += r['payload_bytes']
     require(type(manifest['original_member_bytes']) is int and total == manifest['original_member_bytes']
@@ -535,18 +550,20 @@ def verify_stream(reader, output, *, _member_progress=None, observe_member=None,
             'commit': manifest['commit'], 'run_id': manifest['run_id'], 'recovery_scope': SCOPE}
 
 
-def verify(bundle, output=None, *, _member_progress=None, observe_member=None, manifest_sha256=None):
+def verify(bundle, output=None, *, _member_progress=None, admit_member=None,
+           observe_member=None, manifest_sha256=None):
     bundle = no_links(bundle)
     require(bundle.is_file() and bundle.stat().st_size <= MAX_OUTPUT, 'bundle size exceeds admission')
     if output is not None:
         # Verify the full bundle before creating even a partial recovery tree.
-        verify(bundle, manifest_sha256=manifest_sha256)
+        verify(bundle, admit_member=admit_member, manifest_sha256=manifest_sha256)
         output = Path(os.path.abspath(output))
         no_links(output.parent)
         require(not os.path.lexists(output), 'recovery directory already exists')
     with bundle.open('rb') as compressed:
         return verify_stream(XZReader(compressed), output, _member_progress=_member_progress,
-                             observe_member=observe_member, manifest_sha256=manifest_sha256)
+                             admit_member=admit_member, observe_member=observe_member,
+                             manifest_sha256=manifest_sha256)
 
 
 def main():

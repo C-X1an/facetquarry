@@ -49,7 +49,7 @@ class DirectoryTransportControls(unittest.TestCase):
                 p.tar_item(tar, name, data)
 
     def test_roundtrip_preserves_opaque_gzip_header_and_identity_fallback(self):
-        raw = b'{"value":1}\n' * 100
+        raw = b'{"value":1}\n' * 100_000
         # Extra bytes, filename, comment, header CRC and unusual mtime/OS are opaque.
         header = b'\x1f\x8b\x08\x1e' + struct.pack('<I', 123) + b'\x02\x03'
         header += b'\x03\x00xyzopaque.jsonl\x00comment\x00'

@@ -383,6 +383,16 @@ def check_inner(record, inputs, members, identity):
     return {'concurrency': concurrency, 'cells': index, 'provenance': provenance, 'run_context': context, 'quota': quota}
 
 
+def admit_replay_member(row):
+    if row['directory']:
+        return
+    if row['path'].endswith('.samples.jsonl.gz'):
+        require(row['original_bytes'] <= analysis.MAX_COMPRESSED_SAMPLE_BYTES
+                and row['payload_bytes'] <= analysis.MAX_DECODED_SAMPLE_BYTES, 'archived samples exceed admission')
+    elif row['path'].endswith('.summary.json'):
+        require(max(row['original_bytes'], row['payload_bytes']) <= MAX_METADATA, 'archived summary exceeds admission')
+
+
 def archived_cells(path, folder, cells, wanted, observe, manifest_sha256=None):
     """Read selected sample/summary pairs in transport order."""
     prefix = folder + '/'
@@ -406,7 +416,6 @@ def archived_cells(path, folder, cells, wanted, observe, manifest_sha256=None):
             return
         if suffix == '.samples.jsonl.gz':
             require(pending is None and cid not in seen, 'duplicate or out-of-order archived samples: ' + cid)
-            require(len(raw) <= analysis.MAX_COMPRESSED_SAMPLE_BYTES, 'compressed archived samples exceed admission')
             pending = (cid, raw)
             return
         require(pending is not None and pending[0] == cid, 'missing matching archived samples: ' + cid)
@@ -420,7 +429,8 @@ def archived_cells(path, folder, cells, wanted, observe, manifest_sha256=None):
         seen.add(cid)
         pending = None
 
-    receipt = bundle_tool.verify(path, observe_member=member, manifest_sha256=manifest_sha256)
+    receipt = bundle_tool.verify(path, admit_member=admit_replay_member, observe_member=member,
+                                 manifest_sha256=manifest_sha256)
     require(pending is None and seen == wanted, 'archived cell denominator differs')
     return receipt
 
@@ -550,7 +560,7 @@ def validate_envelope(record, root, identity, cache=None, *, required_members=No
         with path.open('rb') as compressed:
             raw = bundle_tool.transport_item(bundle_tool.XZReader(compressed), 'manifest.json', bundle_tool.MAX_MANIFEST)
         manifest, manifest_sha256 = json.loads(raw), sha(raw)
-        verified = bundle_tool.verify(path, manifest_sha256=manifest_sha256)
+        verified = bundle_tool.verify(path, admit_member=admit_replay_member, manifest_sha256=manifest_sha256)
         require(verified['source'] == identity == manifest['source'], 'bundle technical source differs')
         if cache is not None:
             cache[key] = (manifest, manifest_sha256)
