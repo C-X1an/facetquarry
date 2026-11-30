@@ -767,6 +767,18 @@
     "verification/published/dec01-exact-oracle-secret-scan-stderr.txt",
     "verification/published/dec01-exact-oracle-secret-scan-stdout.txt",
     "verification/published/dec01-exact-oracle-tree-audit-receipt.json",
-    "verification/published/dec01-exact-oracle-tree-audit-stdout.gz"
+    "verification/published/dec01-exact-oracle-tree-audit-stdout.gz",
+    "verification/published/dec01-preparation-review-empty.txt",
+    "verification/published/dec01-preparation-review-experimental-verification.json",
+    "verification/published/dec01-preparation-review-export-audit.json",
+    "verification/published/dec01-preparation-review-lock-controls.json",
+    "verification/published/dec01-preparation-review-locks-receipt.json",
+    "verification/published/dec01-preparation-review-locks-stdout.txt",
+    "verification/published/dec01-preparation-review-reviewed-allowlist.json.gz",
+    "verification/published/dec01-preparation-review-secret-scan-receipt.json",
+    "verification/published/dec01-preparation-review-secret-scan-stderr.txt",
+    "verification/published/dec01-preparation-review-secret-scan-stdout.txt",
+    "verification/published/dec01-preparation-review-tree-audit-receipt.json",
+    "verification/published/dec01-preparation-review-tree-audit-stdout.gz"
   ]
 }

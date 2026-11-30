@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "evidence_type": "command",
+  "run_id": "20261130T193014Z-c1f05e04f1",
+  "category": "dec01-preparation-public-lock-controls",
+  "requirements": [
+    "AC-024"
+  ],
+  "commit_before": "600b09fd199fd3757da9e7ca7f4c3ff00aa39e71",
+  "git_status_before": "",
+  "commit": "600b09fd199fd3757da9e7ca7f4c3ff00aa39e71",
+  "git_status": "",
+  "source_before": "a37c39408e97dbbe492dc9bbf901e028c1bf3bf3ab6b3f2b9e486e139497af45",
+  "source_after": "a37c39408e97dbbe492dc9bbf901e028c1bf3bf3ab6b3f2b9e486e139497af45",
+  "command": [
+    "python3",
+    "-B",
+    "scripts/integrity_negative.py"
+  ],
+  "environment": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "versions": {
+      "go": "go version go1.27.3 windows/amd64",
+      "python": "Python 3.13.14",
+      "git": "git version 2.52.0.windows.1"
+    }
+  },
+  "started_at": "2026-11-30T19:30:14.141229+00:00",
+  "ended_at": "2026-11-30T19:30:15.586890+00:00",
+  "duration_seconds": 1.0920935000758618,
+  "exit_code": 0,
+  "stdout_sha256": "5b889a4bfb0651e870b1ccaf9c6966ff1bca4624cf58f40360ecd6f14674d2da",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "status": "PASS",
+  "termination_reason": null,
+  "original_receipt_sha256": "b917d7237d91018c66bf0ea77d23d331939c7b6e88077134b98dd58f331ec0c0",
+  "curation": "Local path fields omitted. Captured stream digests unchanged."
+}

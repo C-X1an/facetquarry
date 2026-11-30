@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source": "c1f6097b950b0ba7b328f259e40ecf83f1d4a20d90343b999944c30cead635f4",
+  "source": "a37c39408e97dbbe492dc9bbf901e028c1bf3bf3ab6b3f2b9e486e139497af45",
   "assessment": "EXPERIMENTAL_NOT_RELEASE_QUALIFIED",
   "supported_toolchain": false,
   "independent_review_complete": false,
@@ -118,8 +118,8 @@
       "qualification": "Committed public tree and Gitleaks share the same refs and tree.",
       "receipts": [
         {
-          "path": "verification/published/dec01-exact-oracle-export-audit.json",
-          "sha256": "ce73fdb4a1a13a2cca5761e340f03293efdde99d76bcc923236cc6872178f5ed",
+          "path": "verification/published/dec01-preparation-review-export-audit.json",
+          "sha256": "b6408ee6f35ed8370b3055743b9eb9789321ec1ad29fef203c3e668f4e093cc4",
           "kind": "export_audit"
         }
       ]
@@ -160,8 +160,8 @@
       "qualification": "Both intentional lock defects failed and were restored byte for byte.",
       "receipts": [
         {
-          "path": "verification/published/dec01-exact-oracle-lock-controls.json",
-          "sha256": "5b92a7694de3c5db019b0bf07be77ee86f2bf7757d3791a1654dc7dc23d7ddd2",
+          "path": "verification/published/dec01-preparation-review-lock-controls.json",
+          "sha256": "bdbc6b462dfff090e0225ba5a8f784506028e81ac985039d4c898dfec3015f4c",
           "kind": "integrity_controls"
         }
       ]
@@ -170,8 +170,8 @@
   "gate_evidence": {
     "public_export_audited": [
       {
-        "path": "verification/published/dec01-exact-oracle-export-audit.json",
-        "sha256": "ce73fdb4a1a13a2cca5761e340f03293efdde99d76bcc923236cc6872178f5ed",
+        "path": "verification/published/dec01-preparation-review-export-audit.json",
+        "sha256": "b6408ee6f35ed8370b3055743b9eb9789321ec1ad29fef203c3e668f4e093cc4",
         "kind": "export_audit"
       }
     ]

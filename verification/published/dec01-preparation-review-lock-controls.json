@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "evidence_type": "integrity_controls",
+  "status": "PASS",
+  "source": "a37c39408e97dbbe492dc9bbf901e028c1bf3bf3ab6b3f2b9e486e139497af45",
+  "commit": "600b09fd199fd3757da9e7ca7f4c3ff00aa39e71",
+  "receipt": {
+    "path": "verification/published/dec01-preparation-review-locks-receipt.json",
+    "sha256": "c64cb36aedd7823290d8b7b33c06b0d0b2dfaad891ed9b001738558562113315"
+  },
+  "stdout": {
+    "path": "verification/published/dec01-preparation-review-locks-stdout.txt",
+    "sha256": "5b889a4bfb0651e870b1ccaf9c6966ff1bca4624cf58f40360ecd6f14674d2da"
+  },
+  "stderr": {
+    "path": "verification/published/dec01-preparation-review-empty.txt",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

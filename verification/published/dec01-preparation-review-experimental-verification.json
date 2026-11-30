@@ -1,0 +1,204 @@
+{
+  "status": "EXPERIMENTAL",
+  "commit": "600b09fd199fd3757da9e7ca7f4c3ff00aa39e71",
+  "source": "a37c39408e97dbbe492dc9bbf901e028c1bf3bf3ab6b3f2b9e486e139497af45",
+  "release_qualification": false,
+  "historical_oracle_replay": {
+    "status": "PASS",
+    "historical_source": "4923b6544b456a5c9cbb91239ee22925551910f087cd4ad781ed919494f5e799",
+    "historical_commit": "a9909ed7d0e744457e8b91c677e206b1555a50d1",
+    "archive_sha256": "93d8465c8d0c1cce8c6dd851745ee426fec7e07018e72ca289fb7420fb44db10",
+    "seeded_cases": 1000,
+    "historical_native_cli_captures_replayed": 2000,
+    "original_comparison_bytes": 7701243,
+    "original_comparison_sha256": "a8c8c3f048ed23a54c96213ad070aa765d958f6a6942ae561b3d5234aca15759",
+    "new_native_project_calls": 0,
+    "current_criterion_qualification": false
+  },
+  "current_native_oracle": "NOT RUN",
+  "focused_developmental_tests": {
+    "passed": 45,
+    "skipped": 0,
+    "platform": "Windows",
+    "stderr_sha256": "b3a0abcae0b0e39e39344f364d798380b53588b9af94c252210d8e31aab8bb0b"
+  },
+  "public_export": {
+    "path": "verification/published/dec01-preparation-review-export-audit.json",
+    "sha256": "b6408ee6f35ed8370b3055743b9eb9789321ec1ad29fef203c3e668f4e093cc4",
+    "kind": "export_audit"
+  },
+  "lock_integrity": {
+    "path": "verification/published/dec01-preparation-review-lock-controls.json",
+    "sha256": "bdbc6b462dfff090e0225ba5a8f784506028e81ac985039d4c898dfec3015f4c",
+    "kind": "integrity_controls"
+  },
+  "developmental_python_reference_preparation": {
+    "scope": "Measured Windows Python preparation only.",
+    "rows": [
+      {
+        "distribution": "uniform",
+        "correlation": "independent",
+        "seed": 131,
+        "filters": 6,
+        "vectors": 16,
+        "seconds": {
+          "prior": [
+            1.278605500003323,
+            1.7647266001440585
+          ],
+          "candidate": [
+            0.7014326001517475,
+            0.6684718998149037
+          ]
+        }
+      },
+      {
+        "distribution": "uniform",
+        "correlation": "positive",
+        "seed": 131,
+        "filters": 6,
+        "vectors": 16,
+        "seconds": {
+          "prior": [
+            2.6179582998156548,
+            1.8111515999771655
+          ],
+          "candidate": [
+            1.4597264998592436,
+            1.0406103997956961
+          ]
+        }
+      },
+      {
+        "distribution": "uniform",
+        "correlation": "negative",
+        "seed": 131,
+        "filters": 6,
+        "vectors": 16,
+        "seconds": {
+          "prior": [
+            1.9306161999702454,
+            2.1645064000040293
+          ],
+          "candidate": [
+            1.0805035000666976,
+            1.0927687999792397
+          ]
+        }
+      },
+      {
+        "distribution": "clustered",
+        "correlation": "independent",
+        "seed": 131,
+        "filters": 6,
+        "vectors": 16,
+        "seconds": {
+          "prior": [
+            2.4317815999966115,
+            2.1591010000556707
+          ],
+          "candidate": [
+            0.8913290000054985,
+            1.0997568001039326
+          ]
+        }
+      },
+      {
+        "distribution": "clustered",
+        "correlation": "positive",
+        "seed": 131,
+        "filters": 6,
+        "vectors": 16,
+        "seconds": {
+          "prior": [
+            2.7381844001356512,
+            1.4709950999822468
+          ],
+          "candidate": [
+            1.1237496000248939,
+            1.4418778999242932
+          ]
+        }
+      },
+      {
+        "distribution": "clustered",
+        "correlation": "negative",
+        "seed": 131,
+        "filters": 6,
+        "vectors": 16,
+        "seconds": {
+          "prior": [
+            1.5258216001093388,
+            2.0355724000837654
+          ],
+          "candidate": [
+            0.7254852999467403,
+            0.8903997000306845
+          ]
+        }
+      },
+      {
+        "distribution": "ties",
+        "correlation": "independent",
+        "seed": 131,
+        "filters": 6,
+        "vectors": 16,
+        "seconds": {
+          "prior": [
+            2.4460529000498354,
+            1.3491976999212056
+          ],
+          "candidate": [
+            0.7521343000698835,
+            0.8158253999426961
+          ]
+        }
+      },
+      {
+        "distribution": "ties",
+        "correlation": "positive",
+        "seed": 131,
+        "filters": 6,
+        "vectors": 16,
+        "seconds": {
+          "prior": [
+            1.4149144000839442,
+            1.4332098998129368
+          ],
+          "candidate": [
+            0.7261183999944478,
+            0.6988060001749545
+          ]
+        }
+      },
+      {
+        "distribution": "ties",
+        "correlation": "negative",
+        "seed": 131,
+        "filters": 6,
+        "vectors": 16,
+        "seconds": {
+          "prior": [
+            1.6582095001358539,
+            1.812143700197339
+          ],
+          "candidate": [
+            1.343345999950543,
+            0.6838461000006646
+          ]
+        }
+      }
+    ],
+    "matched_filter_query_pairs": 1728,
+    "prior_seconds": 34.042748800478876,
+    "current_seconds": 17.23618819983676,
+    "native_cli_calls": 0,
+    "original_stdout_sha256": "6b3286ee002f210c778826721c52376f8ea68423a9eac70e08add56f2c52f97a",
+    "whole_frozen_matrix": "NOT RUN"
+  },
+  "independent_full_release_review": "NOT RUN",
+  "pinned_linux_current_verify": "NOT RUN",
+  "online_vulnerability_call_graph": "NOT RUN",
+  "actual_inspector_review": "BLOCKED",
+  "owner_walkthrough": "NOT RUN"
+}

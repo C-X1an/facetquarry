@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "evidence_type": "export_audit",
+  "status": "PASS",
+  "source": "a37c39408e97dbbe492dc9bbf901e028c1bf3bf3ab6b3f2b9e486e139497af45",
+  "commit": "600b09fd199fd3757da9e7ca7f4c3ff00aa39e71",
+  "tree": "45d0f0d1c01e5e10e69bc7a09b8353373fc2ceeb",
+  "findings": [],
+  "current_tree_files": 766,
+  "allowlist_audited": true,
+  "history_audited": true,
+  "tree_audit": {
+    "receipt": {
+      "path": "verification/published/dec01-preparation-review-tree-audit-receipt.json",
+      "sha256": "c1badbf28701c7c880a08d581e87fe9e16b1e48d7dd7479c844d3fc23877a26f"
+    },
+    "stdout": {
+      "path": "verification/published/dec01-preparation-review-tree-audit-stdout.gz",
+      "sha256": "be08c0e752a058cae10ca26ba0eab93acd1c2a0fd1a66f6c93d6727c036f699e",
+      "encoding": "gzip",
+      "decoded_sha256": "9580a4c08b8ff4f3007f97364b8216d536bc05e560ebc58a22df8727261c1924"
+    },
+    "stderr": {
+      "path": "verification/published/dec01-preparation-review-empty.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "secret_scan": {
+    "receipt": {
+      "path": "verification/published/dec01-preparation-review-secret-scan-receipt.json",
+      "sha256": "0fc4503b13f82a8395101961c41e7e93d7e14767426c2fceedab770b47047a5e"
+    },
+    "stdout": {
+      "path": "verification/published/dec01-preparation-review-secret-scan-stdout.txt",
+      "sha256": "a7e3984a779e0ee248de7a7fff3a481fd82f438998b3e9132ac4c07f571fff1a"
+    },
+    "stderr": {
+      "path": "verification/published/dec01-preparation-review-secret-scan-stderr.txt",
+      "sha256": "6760d6bd8eb9cac10019141653418d94a10fe1dfc90b77f4e9cb169870ebe5c2"
+    }
+  },
+  "reviewed_allowlist": {
+    "path": "verification/published/dec01-preparation-review-reviewed-allowlist.json.gz",
+    "sha256": "289a92508db45154d606d6e03aef4627f7a4d5b29d0c98c40e3621a2bc63abcd",
+    "encoding": "gzip",
+    "decoded_sha256": "d45707e34e9bc23f1d9cd5fca83ebbb126410f1f972a288a0ada8edcee8d9e0b"
+  }
+}
