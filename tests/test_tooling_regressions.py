@@ -175,16 +175,16 @@ class ReleaseEvidence(unittest.TestCase):
 
     def test_typed_fixture_requires_actual_reference_envelope(self):
         data=self.complete()
-        # The benchmark and quota fixtures lack execution or transport proof.
+        # These fixtures lack the corresponding execution or transport proof.
         for key,kind in release_gate.GATE_KINDS.items():
-            if kind not in ('benchmark_coverage', 'resource'):
+            if kind not in ('benchmark_coverage', 'resource', 'export_audit'):
                 for ref in data['gate_evidence'][key]:
                     self.assertEqual(release_gate.validate_reference(ref,IDENTITY,self.root,kind),[])
         errors=release_gate.assess(data,IDENTITY,self.root)
         self.assertTrue(any('verified reference envelope missing' in e for e in errors))
         self.assertTrue(any('reader profiles1/4/16' in e for e in errors))
         global_errors=[e for e in errors if not e.startswith('AC-')]
-        self.assertTrue(all(e.startswith(('full_benchmark_complete:', 'resource_inventory_complete:'))
+        self.assertTrue(all(e.startswith(('full_benchmark_complete:', 'resource_inventory_complete:', 'public_export_audited:'))
                             for e in global_errors))
 
     def test_generic_command_does_not_prove_any_locked_criterion(self):
@@ -311,6 +311,12 @@ class ReleaseEvidence(unittest.TestCase):
         with patch.object(public_audit,'ROOT',self.root), patch.object(public_audit.subprocess,'run',return_value=failed_git), contextlib.redirect_stdout(output):
             self.assertEqual(public_audit.main(),1)
         self.assertFalse(json.loads(output.getvalue())['history_audited'])
+
+    def test_export_gate_rejects_an_unbound_public_audit_claim(self):
+        data = self.complete()
+        data['criteria'][17]['receipts'] = data['gate_evidence']['public_export_audited']
+        errors = release_gate.assess(data, IDENTITY, self.root)
+        self.assertTrue(any(error.startswith('AC-018:') and 'command evidence' in error for error in errors))
 
     def test_digest_correct_failed_and_stale_summaries_reject(self):
         for changed in ({'status':'FAIL'}, {'source':'f'*64}):

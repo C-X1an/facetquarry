@@ -11,9 +11,11 @@ import json
 import math
 from pathlib import Path, PurePosixPath
 import re
+import subprocess
 import tarfile
 from common import ROOT,source_hash
 from mutation import MUTATIONS, expected_failure
+import public_audit
 import reference_qualification
 
 GATE_KINDS = {
@@ -384,6 +386,75 @@ def browser_observation(record, identity, root):
             'browser capture belongs to different inspector bytes')
 
 
+def export_audit_observation(record, identity, root):
+    require(all(isinstance(record.get(key), dict) for key in ('tree_audit', 'secret_scan', 'reviewed_allowlist')),
+            'export command evidence and reviewed allowlist missing')
+    audit, stdout, _ = recorded_command(record['tree_audit'], root, identity)
+    scanner, scan_stdout, scan_stderr = recorded_command(record['secret_scan'], root, identity)
+    commit = record['commit']
+    require(audit['commit'] == scanner['commit'] == commit, 'export audit and scanner checkout differ')
+
+    def direct(command, option):
+        tool, *args = command['command']
+        return tool in ('python', 'python3') and args in (
+            ['scripts/public_audit.py', option], ['-B', 'scripts/public_audit.py', option])
+
+    require(direct(audit, '--release') and direct(scanner, '--scan'), 'public audit or scanner invocation differs')
+    observed, scanned = json.loads(stdout), json.loads(scan_stdout)
+    require(not validate_record(observed, 'export_audit', identity)
+            and observed['audit_mode'] == 'release' and observed['history_status'] == 'PASS'
+            and observed['commit'] == commit and observed['tree'] == record['tree'],
+            'committed public tree or history observation differs')
+    raw = artifact(record['reviewed_allowlist'], root)
+    names = json.loads(raw)['files']
+    files = observed['files']
+    require(isinstance(names, list) and names and isinstance(files, dict)
+            and hashlib.sha256(raw).hexdigest() == observed['allowlist_sha256']
+            and len(names) == len(files) == observed['current_tree_files'] == record['current_tree_files']
+            and set(names) == files.keys()
+            and all(public_audit.path_name(name) and not public_audit.private_path(name)
+                    and re.fullmatch('[0-9a-f]{64}', digest) for name, digest in files.items()),
+            'reviewed allowlist or recorded export inventory differs')
+    require(observed['licenses'] == {name: files[name] for name in public_audit.LICENSES}
+            and all(hashlib.sha256(reference_qualification.safe_file(root, name).read_bytes()).hexdigest() == files[name]
+                    for name in public_audit.LICENSES), 'audited license bytes differ')
+    tips = public_audit.tip_oids(commit, observed['refs'])
+    require(scanned['schema_version'] == 1 and scanned['evidence_type'] == 'secret_scan'
+            and scanned['source'] == identity and scanned['commit'] == commit
+            and scanned['refs'] == observed['refs'] and scanned['argv'] == public_audit.scanner_command(tips)
+            and scanned['status'] == 'PASS' and type(scanned['exit_code']) is int and scanned['exit_code'] == 0
+            and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', scanned['version'])
+            and scanned['configuration_sha256'] == hashlib.sha256(public_audit.SCANNER_CONFIG.encode()).hexdigest(),
+            'Gitleaks version, configuration, execution or Git ref scope differs')
+    counts = re.findall(rb'\b([0-9]+) commits scanned\b', scan_stderr)
+    count = observed['history_commits_checked']
+    require(type(count) is int and count > 0 and counts == [str(count).encode()]
+            and b'no leaks found' in scan_stderr and scan_stderr.strip().endswith(b'no leaks found')
+            and observed['history_blobs_checked'] > 0 and observed['history_path_associations'] >= len(files),
+            'scanner output does not demonstrate the audited history coverage')
+
+    def git(*args):
+        result = subprocess.run(['git', '--no-replace-objects', *args], cwd=root,
+                                capture_output=True, check=False, timeout=15)
+        require(result.returncode == 0, 'audited commit or current export relationship could not be verified')
+        return result.stdout
+
+    require(Path(git('rev-parse', '--show-toplevel').decode().strip()).resolve() == root.resolve()
+            and git('rev-parse', f'{commit}^{{tree}}').decode('ascii').strip() == record['tree'],
+            'audited commit or tree does not match repository Git objects')
+    committed = list(public_audit.tree_rows(git('ls-tree', '-r', '-z', '--full-tree', commit)))
+    require(len(committed) == len(files) and {row[0] for row in committed} == files.keys()
+            and all(mode in ('100644', '100755') and kind == 'blob' for _, mode, kind, _ in committed)
+            and git('show', f'{commit}:{public_audit.ALLOWLIST}') == raw,
+            'export inventory or reviewed manifest differs from the committed tree')
+    git('merge-base', '--is-ancestor', commit, 'HEAD')
+    changes = git('diff', '--name-only', '--no-renames', '-z', commit, 'HEAD', '--').decode('utf-8').split('\0')[:-1]
+    require(all(path in ('verification/criterion_status.json', public_audit.ALLOWLIST)
+                or (path.startswith('verification/published/') and public_audit.path_name(path)
+                    and not public_audit.private_path(path)) for path in changes),
+            'current export contains non-evidence changes since the audited commit')
+
+
 def oracle_observation(record, identity, root):
     body = artifact(record['raw_comparisons'], root)
     cases = [json.loads(line) for line in body.splitlines()]
@@ -520,6 +591,8 @@ def validate_reference(ref: dict, identity: str, root: Path, expected_kind: str 
             observed = test_observations(record, kind, identity, root)
         elif kind == 'browser_review':
             browser_observation(record, identity, root)
+        elif kind == 'export_audit':
+            export_audit_observation(record, identity, root)
         elif kind == 'oracle_summary':
             oracle_observation(record, identity, root)
         elif kind == 'resource':
@@ -531,7 +604,8 @@ def validate_reference(ref: dict, identity: str, root: Path, expected_kind: str 
         if observations is not None:
             observations.setdefault(kind, set()).update(observed)
         return []
-    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, tarfile.TarError) as error:
+    except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, tarfile.TarError,
+            subprocess.SubprocessError) as error:
         return ['unreadable or invalid evidence: ' + str(error)]
 
 
