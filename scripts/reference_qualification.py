@@ -25,7 +25,7 @@ from common import ROOT, source_hash
 import analyze_reference as analysis
 import evidence_bundle as bundle_tool
 
-FORMAT = 'kvm-frozen-reference-v1'
+FORMAT = 'kvm-frozen-reference-v2'
 GRID_SHA = '37d376ffa53b54fd37849b0fb682a76b944cea029185a0da4771dc1d20420992'
 MAX_METADATA = 32_000_000
 MAX_ZIP_MEMBERS = 50_000
@@ -199,11 +199,11 @@ def check_inner(record, inputs, members, identity):
         raw = inputs[label]
         require(sha(raw) == ref['sha256'] == members[ref['path']]['original_sha256']
                 and len(raw) == ref['bytes'] == members[ref['path']]['original_bytes'], 'execution input digest differs')
-        if label not in ('enospc', 'cells_csv', 'targets_csv'):
+        if label not in ('enospc', 'cells_csv', 'targets_csv', *analysis.AGGREGATE_OUTPUTS):
             documents[label] = json.loads(raw)
     required = {'coverage', 'provenance', 'invocation', 'start', 'guest', 'setup', 'quota',
-                'analysis', 'cells_csv', 'targets_csv', 'guest_receipt', 'analysis_receipt', 'analysis_stdout', 'enospc'}
-    require(set(documents) | {'enospc', 'cells_csv', 'targets_csv'} == required
+                'guest_receipt', 'analysis_receipt', 'analysis_stdout', 'enospc', *analysis.PROOF_OUTPUTS}
+    require(set(documents) | {'enospc', 'cells_csv', 'targets_csv', *analysis.AGGREGATE_OUTPUTS} == required
             and set(record['inputs']) == required, 'execution input set differs')
     guest, setup, start = (documents[k] for k in ('guest', 'setup', 'start'))
     for proof in (guest, setup, start):
@@ -435,7 +435,7 @@ def archived_cells(path, folder, cells, wanted, observe, manifest_sha256=None):
     return receipt
 
 
-def replay_cells(path, folder, config, provenance, identity, csv_raw, *, manifest_sha256=None):
+def replay_cells(path, folder, config, provenance, identity, csv_raw, *, manifest_sha256=None, aggregates=None):
     """Recompute per-cell results without extracting the measurement archive."""
     cells = analysis.expected_cells(config)
     exact = {cid for cid, cell in cells.items() if cell['mode'] == 'exact'}
@@ -459,6 +459,7 @@ def replay_cells(path, folder, config, provenance, identity, csv_raw, *, manifes
     first = archived_cells(path, folder, cells, exact, baseline, manifest_sha256)
     require(first['source'] == identity, 'raw replay bundle source differs')
     total = 0
+    replayed_rows = []
 
     def check(cid, summary, samples):
         nonlocal total
@@ -474,16 +475,25 @@ def replay_cells(path, folder, config, provenance, identity, csv_raw, *, manifes
         rendered = {column: '' if value is None else str(value)
                     for column, value in analysis.csv_values(row).items()}
         require(rendered == expected[cid], 'per-cell analysis differs from replayed raw samples: ' + cid)
+        if aggregates is not None:
+            replayed_rows.append(row)
 
     second = archived_cells(path, folder, cells, set(cells), check, manifest_sha256)
     require(first == second and total == len(cells) * config['queries'] * config['repetitions'],
             'raw replay source, custody or sample denominator differs')
+    if aggregates is not None:
+        derived = analysis.aggregate_cells(replayed_rows, cells, config)
+        require(derived.keys() == aggregates.keys(), 'benchmark aggregate output scope differs')
+        for label, rows in derived.items():
+            require(analysis.aggregate_bytes(rows) == aggregates[label],
+                    'benchmark aggregate differs from replayed raw samples: ' + label)
     return {'cells': len(cells), 'baseline_cells': len(exact), 'samples': total}
 
 
 def verify_frozen_replay(path, execution, inputs, proof, identity, manifest_sha256):
     result = replay_cells(path, execution['folder'], execution['config'], proof['provenance'],
-                          identity, inputs['cells_csv'], manifest_sha256=manifest_sha256)
+                          identity, inputs['cells_csv'], manifest_sha256=manifest_sha256,
+                          aggregates={label: inputs[label] for label in analysis.AGGREGATE_OUTPUTS})
     require(result['cells'] == 5400 and result['baseline_cells'] == 540 and result['samples'] == 5_400_000,
             'frozen raw replay incomplete')
     return result
@@ -501,10 +511,9 @@ def create_execution(root, output):
     names = {'coverage': folder / 'coverage.json', 'provenance': folder / 'provenance.json',
              'invocation': invocations[0], 'guest': root / '.local/reference-guest-result.json',
              'setup': setup_path, 'start': root / '.local/reference-benchmark-start.json',
-             'quota': root / '.local/reference-quota.json', 'enospc': root / '.local/enospc.stderr',
-             'analysis': root / '.local/reference-analysis/analysis.json',
-             'cells_csv': root / '.local/reference-analysis/per-seed-cells.csv',
-             'targets_csv': root / '.local/reference-analysis/reference-target-cells.csv'}
+             'quota': root / '.local/reference-quota.json', 'enospc': root / '.local/enospc.stderr'}
+    names.update({label: root / '.local/reference-analysis' / filename
+                  for label, filename in analysis.PROOF_OUTPUTS.items()})
     for label, category in (('guest_receipt', 'kvm-reference-benchmark'), ('analysis_receipt', 'reference-analysis')):
         found = []
         for path in (root / '.local/evidence').glob('*/receipt.json'):

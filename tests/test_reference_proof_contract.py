@@ -109,6 +109,8 @@ class FullFormatFixture:
             'analysis_script_sha256': q.sha((q.ROOT / 'scripts/analyze_reference.py').read_bytes()),
             'created_at': stamp(11), 'method': {'bootstrap_replicates': 2000, 'bootstrap_seed': 20261023}}
         self.docs['analysis'] = report
+        self.docs['five_seed_intervals'] = []
+        self.docs['paired_method_effects'] = []
         self.members = {}
         rows, targets = [], []
         for cid, cell in q.analysis.expected_cells(config).items():
@@ -202,6 +204,15 @@ class ReferenceProofContract(unittest.TestCase):
         fixture = self.fixture()
         fixture.docs['analysis']['qualification'] = 'HISTORICAL_SCHEMA_PREVIEW_ONLY'
         with self.assertRaisesRegex(ValueError, 'response contract'): fixture.check()
+
+    def test_aggregate_output_digests_must_come_from_analyst_execution(self):
+        for label in q.analysis.AGGREGATE_OUTPUTS:
+            with self.subTest(label=label):
+                fixture = self.fixture()
+                fixture.check()
+                fixture.docs[label] = [{'synthetic alteration': True}]
+                with self.assertRaisesRegex(ValueError, 'recorded analyzer output digests differ'):
+                    fixture.check()
 
     def test_cell_outside_collector_invocation_rejected(self):
         fixture = self.fixture()
@@ -297,7 +308,7 @@ class ArchivedReplay(unittest.TestCase):
 
         config, _, _, provenance, _, truth = fixture()
         config.update(n=[2], dimension=1, distributions=['uniform'], correlations=['independent'],
-                      seeds=[11], selectivities=[1.0], two_facet=False, ef=[128])
+                      seeds=[11, 23, 47, 83, 131], selectivities=[1.0], two_facet=False, ef=[128])
         cells = q.analysis.expected_cells(config)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -315,14 +326,24 @@ class ArchivedReplay(unittest.TestCase):
                 (data / f'{cid}.summary.json').write_bytes(json_bytes(summary))
                 row = q.analysis.analyze_cell(data, cid, cell, summary, config, provenance, benchmark_source, truth)
                 self.assertEqual(row['analysis_status'], 'PASS')
-                rows.append(q.analysis.csv_values(row))
+                rows.append(row)
             bundle = root / 'measurements.bundle.xz'
             q.bundle_tool.pack(root, bundle, benchmark_source, COMMIT, CONTEXT['github_run_id'], ['measurements'])
             args = (bundle, 'measurements', config, provenance, benchmark_source)
-            self.assertEqual(q.replay_cells(*args, csv_bytes(rows)), {'cells': 4, 'baseline_cells': 1, 'samples': 4})
-            rows[-1]['p95_search_ns'] += 1
+            csv_rows = [q.analysis.csv_values(row) for row in rows]
+            aggregates = q.analysis.aggregate_cells(rows, cells, config)
+            self.assertTrue(all(group['complete_five_seed_interval'] for group in aggregates['five_seed_intervals']))
+            self.assertTrue(all(group['complete_five_seed_pairs'] for group in aggregates['paired_method_effects']))
+            rendered = {label: q.analysis.aggregate_bytes(groups) for label, groups in aggregates.items()}
+            self.assertEqual(q.replay_cells(*args, csv_bytes(csv_rows), aggregates=rendered),
+                             {'cells': 20, 'baseline_cells': 5, 'samples': 20})
+            aggregates['paired_method_effects'][0]['effects']['p95_ratio_exact_over_method']['mean'] = 2.0
+            changed = dict(rendered, paired_method_effects=q.analysis.aggregate_bytes(aggregates['paired_method_effects']))
+            with self.assertRaisesRegex(ValueError, 'benchmark aggregate differs'):
+                q.replay_cells(*args, csv_bytes(csv_rows), aggregates=changed)
+            csv_rows[-1]['p95_search_ns'] += 1
             with self.assertRaisesRegex(ValueError, 'differs from replayed raw samples'):
-                q.replay_cells(*args, csv_bytes(rows))
+                q.replay_cells(*args, csv_bytes(csv_rows))
 
 
 class TinyTransportEnvelope(unittest.TestCase):
@@ -400,6 +421,11 @@ class TinyTransportEnvelope(unittest.TestCase):
 
     def test_actual_tiny_bundle_and_curated_bytes_accept(self):
         self.assertEqual(self.validate()['concurrency'], 1)
+
+    def test_v1_envelope_does_not_satisfy_v2_qualification(self):
+        envelope = dict(self.envelope, qualification_format='kvm-frozen-reference-v1')
+        with self.assertRaisesRegex(ValueError, 'verified reference envelope missing'):
+            self.validate(envelope=envelope)
 
     def test_external_evidence_must_match_a_member_of_the_verified_bundle(self):
         coverage = self.envelope['inputs']['coverage']

@@ -38,6 +38,40 @@ def analyze(parts):
         return a.analyze_cell(Path('.'),'fixture',cell,summary,config,provenance,SOURCE,truth)
 
 class AnalyzerControls(unittest.TestCase):
+    def test_analysis_proof_binds_intervals_and_paired_effects(self):
+        self.assertEqual(a.PROOF_OUTPUTS['five_seed_intervals'], 'five-seed-intervals.json')
+        self.assertEqual(a.PROOF_OUTPUTS['paired_method_effects'], 'paired-method-effects.json')
+
+    def test_aggregate_outputs_retain_wholly_missing_conditions(self):
+        config, graph, _, _, _, _ = fixture()
+        config.update(seeds=[11, 23, 47, 83, 131], ef=[128])
+        exact = dict(graph, mode='exact')
+        results = a.aggregate_cells([], {'exact': exact, 'graph': graph}, config)
+        self.assertEqual(len(results['five_seed_intervals']), 2)
+        for group in results['five_seed_intervals']:
+            self.assertFalse(group['complete_five_seed_interval'])
+            self.assertEqual(group['seed_ids'], [])
+            self.assertTrue(all(metric is None for metric in group['metrics'].values()))
+        paired, = results['paired_method_effects']
+        self.assertFalse(paired['complete_five_seed_pairs'])
+        self.assertEqual(paired['seed_ids'], [])
+        self.assertTrue(all(effect is None for effect in paired['effects'].values()))
+        self.assertTrue(paired['unavailable_reasons'])
+
+    def test_aggregate_outputs_do_not_count_repeated_seeds_as_complete(self):
+        config, graph, _, _, _, _ = fixture()
+        config.update(seeds=[11, 23, 47, 83, 131], ef=[128])
+        rows = [dict(graph, seed=seed, analysis_status='PASS') for seed in (11, 23, 47, 83, 83)]
+        aggregates = a.aggregate_cells(rows, {'graph': graph}, config)
+        group, = aggregates['five_seed_intervals']
+        paired, = aggregates['paired_method_effects']
+        self.assertFalse(group['complete_five_seed_interval'])
+        self.assertFalse(paired['complete_five_seed_pairs'])
+        self.assertTrue(all(item is None for item in paired['effects'].values()))
+        exact = dict(rows[0], mode='exact')
+        with self.assertRaisesRegex(ValueError, 'duplicate paired exact baseline'):
+            a.paired_effects([exact, exact], config, [])
+
     def test_sample_admission_bounds_compressed_and_decoded_inputs(self):
         samples = b'{"query":0}\n{"query":1}\n'
         with tempfile.TemporaryDirectory() as directory:

@@ -27,7 +27,10 @@ PROOF_OUTPUTS = {
     'analysis': 'analysis.json',
     'cells_csv': 'per-seed-cells.csv',
     'targets_csv': 'reference-target-cells.csv',
+    'five_seed_intervals': 'five-seed-intervals.json',
+    'paired_method_effects': 'paired-method-effects.json',
 }
+AGGREGATE_OUTPUTS = ('five_seed_intervals', 'paired_method_effects')
 METRICS=('mean_recall','p50_search_ns','p95_search_ns','p99_search_ns',
          'mean_distance_evaluations','completed_queries_per_second','peak_rss_bytes')
 
@@ -291,9 +294,14 @@ def validate_run(coverage,locked,source,profile):
     require(all(isinstance(b,dict) and b.get('source')==source and b.get('go')=='go1.27.3' and sha256_text(b.get('sha256')) for b in binaries.values()),'binary source/toolchain/SHA mismatch')
     return config,provenance
 
-def paired_effects(rows,config,draws):
-    baselines={group_key(r,method=False):r for r in rows if r['mode']=='exact'}
+def paired_effects(rows,config,draws,*,conditions=()):
+    exact=[r for r in rows if r['mode']=='exact']
+    baselines={group_key(r,method=False):r for r in exact}
+    require(len(baselines)==len(exact),'duplicate paired exact baseline')
     grouped=collections.defaultdict(list)
+    for condition in conditions:
+        if condition['mode']!='exact':
+            grouped[group_key(condition,seed=False)] = []
     for row in rows:
         if row['mode']!='exact':grouped[group_key(row,seed=False)].append(row)
     comparisons=[]
@@ -323,6 +331,32 @@ def paired_effects(rows,config,draws):
                             'complete_five_seed_pairs':complete,'effects':effects,'unavailable_reasons':reasons,
                             'estimand':'Mean of five per-seed differences or ratios of per-cell summaries, with identical seed indices resampled jointly; not pooled/query-level speedup.'})
     return comparisons
+
+def aggregate_cells(rows, cells, config):
+    rng = random.Random(BOOTSTRAP_SEED)
+    draws = [[rng.randrange(5) for _ in range(5)] for _ in range(BOOTSTRAPS)]
+    grouped = {group_key(cell, seed=False): [] for cell in cells.values()}
+    for row in rows:
+        grouped[group_key(row, seed=False)].append(row)
+    groups = []
+    for key, records in sorted(grouped.items()):
+        records.sort(key=lambda row: row['seed'])
+        complete = (len(records) == 5 and {row['seed'] for row in records} == set(config['seeds'])
+                    and all(row['analysis_status'] == 'PASS' for row in records))
+        groups.append({
+            'condition': dict(zip(['n','dimension','distribution','correlation','filter_label','concurrency','mode','ef'], key)),
+            'seed_ids': [row['seed'] for row in records],
+            'complete_five_seed_interval': complete,
+            'metrics': {metric: interval([row.get(metric) for row in records], draws) if complete else None
+                        for metric in METRICS},
+        })
+    return {'five_seed_intervals': groups,
+            'paired_method_effects': paired_effects(rows, config, draws, conditions=cells.values())}
+
+
+def aggregate_bytes(rows):
+    return (json.dumps(rows, indent=2, allow_nan=False) + '\n').encode('utf-8')
+
 
 def csv_values(row):
     return {k: json.dumps(v,separators=(',',':')) if isinstance(v,(dict,list,tuple)) else v for k,v in row.items()}
@@ -360,19 +394,12 @@ def main():
             try:truth_cache[key]=exact_truth(folder,exact,summaries[exact],cells[exact],config,provenance,a.expected_source)
             except (OSError,ValueError,KeyError,TypeError) as failure:truth_cache[key]=None;errors.append({'exact_cell':exact,'error':str(failure)})
         rows.append(analyze_cell(folder,cid,cell,summaries.get(cid,{}),config,provenance,a.expected_source,truth_cache[key]))
-    rng=random.Random(BOOTSTRAP_SEED);draws=[[rng.randrange(5) for _ in range(5)] for _ in range(BOOTSTRAPS)]
-    grouped=collections.defaultdict(list)
-    for row in rows:grouped[group_key(row,seed=False)].append(row)
-    groups=[]
-    for key,records in sorted(grouped.items()):
-        records=sorted(records,key=lambda r:r['seed']);complete=len(records)==5 and {r['seed'] for r in records}==set(config['seeds']) and all(r['analysis_status']=='PASS' for r in records)
-        groups.append({'condition':dict(zip(['n','dimension','distribution','correlation','filter_label','concurrency','mode','ef'],key)),
-                       'seed_ids':[r['seed'] for r in records],'complete_five_seed_interval':complete,
-                       'metrics':{m:interval([r[m] for r in records],draws) if complete else None for m in METRICS}})
+    aggregates = aggregate_cells(rows, cells, config)
+    groups = aggregates['five_seed_intervals']
+    comparisons = aggregates['paired_method_effects']
     target=[r for r in rows if r['n']==10000 and r['filter_label']=='all' and r['mode']=='graph' and r['ef']==128]
     for row in target:row['recall_target_status']=target_status(row)
     target_result,target_counts=target_outcome(target)
-    comparisons=paired_effects(rows,config,draws)
     failed=[r['grid_id'] for r in rows if r['analysis_status']!='PASS']
     report={'schema_version':1,'evidence_type':'benchmark_reanalysis','source':a.expected_source,
             'created_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'profile':profile,'concurrency':config['concurrency'],
@@ -400,8 +427,8 @@ def main():
                            'Methods pair within workload/build seed by frozen collector construction, shared corpus SHA and generation; query JSON hashes include method/ef and cannot directly establish vector identity. Never pair query indices across correlation conditions.']}
     a.output.mkdir(parents=True,exist_ok=False)
     (a.output/'analysis.json').write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8',newline='\n')
-    (a.output/'five-seed-intervals.json').write_text(json.dumps(groups,indent=2)+'\n',encoding='utf-8',newline='\n')
-    (a.output/'paired-method-effects.json').write_text(json.dumps(comparisons,indent=2)+'\n',encoding='utf-8',newline='\n')
+    for label, rows_for_report in aggregates.items():
+        (a.output / PROOF_OUTPUTS[label]).write_bytes(aggregate_bytes(rows_for_report))
     write_csv(a.output/'per-seed-cells.csv',rows);write_csv(a.output/'reference-target-cells.csv',target)
     observation = {k: report[k] for k in ('status','qualification','expected_cells','present_cells','sample_count',
                                          'analysis_failed_cells','target_outcome')}
