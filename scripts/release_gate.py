@@ -35,6 +35,10 @@ SUMMARY_KINDS = {'oracle_summary', 'mutation_summary', 'benchmark_coverage',
 ENGINE = 'facetquarry/internal/engine'
 STRICT = 'facetquarry/internal/strictjson'
 CLI = 'facetquarry/cmd/facetquarry'
+GO_TEST_PACKAGES = {ENGINE, STRICT, CLI, 'facetquarry/cmd/fqbench'}
+REFERENCE_DRIVER = 'go version go1.27.3 linux/amd64'
+GO_SETTINGS = ('GOVERSION', 'GOOS', 'GOARCH', 'GOHOSTOS', 'GOHOSTARCH', 'GOTOOLCHAIN',
+               'GOFLAGS', 'GOWORK', 'GOMOD', 'GOROOT', 'GOTOOLDIR')
 GO_CASES = {
     'AC-001': {(ENGINE, 'TestMalformedCorpus')},
     'AC-003': {(ENGINE, 'TestGraphDeterminismAndBounds')},
@@ -85,6 +89,62 @@ def recorded_command(record, root, identity, expected_exit=0):
     require(all(hashlib.sha256(raw).hexdigest() == cmd[name + '_sha256']
                 for raw, name in zip(streams, ('stdout', 'stderr'), strict=True)), 'command stream differs from its receipt')
     return cmd, *streams
+
+
+def toolchain_observation(record, identity, root):
+    labels = ('driver', 'settings', 'compiler', 'packages')
+    require(all(isinstance(record.get(label), dict) for label in labels),
+            'pinned toolchain command evidence missing')
+    commands = {label: recorded_command(record[label], root, identity) for label in labels}
+    driver, driver_stdout, _ = commands['driver']
+    require(driver['command'] == ['go', 'version'] and driver_stdout.strip() == REFERENCE_DRIVER.encode(),
+            'pinned Go driver output differs')
+    location = PurePosixPath(driver['cwd'])
+    require(location.is_absolute() and location.anchor == '/' and location.name
+            and '..' not in location.parts and str(location) == driver['cwd'], 'Go checkout path differs')
+    observed = set()
+    for cmd, _, stderr in commands.values():
+        environment = cmd['environment']
+        require(cmd['commit'] == record['commit'] == driver['commit'] and cmd['cwd'] == driver['cwd']
+                and cmd.get('commit_before') == cmd['commit'] and cmd.get('git_status_before') == ''
+                and environment == driver['environment'] and environment['system'] == 'Linux'
+                and environment['machine'].lower() in ('amd64', 'x86_64')
+                and environment['versions']['go'] == REFERENCE_DRIVER and not stderr.strip(),
+                'Go toolchain commands differ in checkout, pinned host or runtime environment')
+        require(isinstance(environment.get('go_executable'), dict)
+                and environment['go_executable'] == cmd.get('go_executable_after'),
+                'observed Go executable changed during the recorded command')
+        require(cmd.get('invoked_executable') == environment['go_executable']['path'],
+                'Go command did not invoke the observed executable')
+        require(reference_qualification.timestamp(cmd['started_at']) < reference_qualification.timestamp(cmd['ended_at'])
+                and nonempty(cmd.get('run_id')) and cmd['run_id'] not in observed, 'Go command observation is invalid or reused')
+        observed.add(cmd['run_id'])
+
+    settings, settings_stdout, _ = commands['settings']
+    require(settings['command'] == ['go', 'env', '-json', *GO_SETTINGS], 'effective Go environment command differs')
+    active = json.loads(settings_stdout)
+    require(set(active) == set(GO_SETTINGS) and all(active[key] == value for key, value in {
+        'GOVERSION': 'go1.27.3', 'GOOS': 'linux', 'GOARCH': 'amd64', 'GOHOSTOS': 'linux',
+        'GOHOSTARCH': 'amd64', 'GOTOOLCHAIN': 'local', 'GOFLAGS': '', 'GOMOD': str(location / 'go.mod')}.items())
+            and active['GOWORK'] in ('', 'off'), 'effective Go environment is unsupported or uses build overrides')
+    goroot = PurePosixPath(active['GOROOT'])
+    require(goroot.is_absolute() and goroot.anchor == '/' and goroot.name and '..' not in goroot.parts
+            and str(goroot) == active['GOROOT'] and active['GOTOOLDIR'] == str(goroot / 'pkg/tool/linux_amd64'),
+            'active Go compiler path differs from the installed SDK')
+    selected = driver['environment']['go_executable']
+    executable = PurePosixPath(selected['path'])
+    require(executable.is_absolute() and executable.anchor == '/' and executable.name == 'go'
+            and '..' not in executable.parts and str(executable) == selected['path']
+            and str(goroot / 'bin/go') in (selected['path'], selected['selected_path'])
+            and re.fullmatch('[0-9a-f]{64}', selected['sha256']),
+            'observed Go executable differs from the installed SDK')
+
+    compiler, compiler_stdout, _ = commands['compiler']
+    require(compiler['command'] == ['go', 'tool', 'compile', '-V=full']
+            and compiler_stdout.strip() == b'compile version go1.27.3', 'pinned Go compiler output differs')
+    packages, stdout, stderr = commands['packages']
+    require(packages['command'][0] == 'go', 'pinned Go package executable differs')
+    go_test_observations(packages['command'][1:], stdout, stderr, require_start=True)
 
 
 def fresh_checkout_observation(record, identity, root):
@@ -172,26 +232,33 @@ def mutation_observation(record, identity, root):
             require(passed, 'expected mutation test outcome missing: ' + name + '/' + phase)
 
 
+def go_test_observations(args, stdout, stderr, *, race=False, require_start=False):
+    expected = ['test', '-json', '-count=1', './...']
+    if race:
+        expected.insert(1, '-race')
+    require(args == expected, 'full recorded Go test invocation differs')
+    require(not stderr.strip(), 'Go test stderr is not empty')
+    rows = [json.loads(row) for row in stdout.splitlines() if row.strip()]
+    packages = {row.get('Package') for row in rows if row.get('Action') == 'pass' and not row.get('Test')}
+    require(packages == GO_TEST_PACKAGES
+            and not any(row.get('Action') in ('fail', 'build-fail') for row in rows), 'full Go package evidence differs')
+    if require_start:
+        require({row.get('Package') for row in rows if row.get('Action') == 'start' and not row.get('Test')}
+                == GO_TEST_PACKAGES, 'actual Go package execution starts missing')
+    return {(row.get('Package'), row.get('Test')) for row in rows
+            if row.get('Action') == 'pass' and row.get('Test')}
+
+
 def test_observations(record, kind, identity, root):
     cmd, stdout, stderr = recorded_command(record, root, identity)
     executable, *args = cmd['command']
     tool = Path(executable).name.removesuffix('.exe')
     if kind in ('go_tests', 'race_tests', 'fuzz_campaign'):
         env = cmd.get('environment', {})
-        require(env.get('system') == 'Linux' and env.get('versions', {}).get('go') == 'go version go1.27.3 linux/amd64'
+        require(env.get('system') == 'Linux' and env.get('versions', {}).get('go') == REFERENCE_DRIVER
                 and tool == 'go', 'pinned Linux Go command required')
     if kind in ('go_tests', 'race_tests'):
-        expected = ['test', '-json', '-count=1', './...']
-        if kind == 'race_tests':
-            expected.insert(1, '-race')
-        require(args == expected, 'full recorded Go test invocation differs')
-        require(not stderr.strip(), 'Go test stderr is not empty')
-        rows = [json.loads(row) for row in stdout.splitlines() if row.strip()]
-        packages = {row.get('Package') for row in rows if row.get('Action') == 'pass' and not row.get('Test')}
-        require(packages == {ENGINE, STRICT, CLI, 'facetquarry/cmd/fqbench'}
-                and not any(row.get('Action') in ('fail', 'build-fail') for row in rows), 'full Go package evidence differs')
-        return {(row.get('Package'), row.get('Test')) for row in rows
-                if row.get('Action') == 'pass' and row.get('Test')}
+        return go_test_observations(args, stdout, stderr, race=kind == 'race_tests')
     if kind == 'cli_tests':
         require(tool in ('python', 'python3') and args in (
             ['-B', '-m', 'unittest', 'discover', '-s', 'tests', '-p', 'test_cli.py', '-v'],
@@ -628,6 +695,8 @@ def validate_reference(ref: dict, identity: str, root: Path, expected_kind: str 
             browser_observation(record, identity, root)
         elif kind == 'export_audit':
             export_audit_observation(record, identity, root)
+        elif kind == 'toolchain':
+            toolchain_observation(record, identity, root)
         elif kind == 'oracle_summary':
             oracle_observation(record, identity, root)
         elif kind == 'resource':

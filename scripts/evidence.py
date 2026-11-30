@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import signal
 import subprocess
 import sys
@@ -23,6 +24,25 @@ def sha(path: Path) -> str:
 def git(*args: str) -> str | None:
     r = subprocess.run(['git', *args], cwd=ROOT, text=True, capture_output=True)
     return r.stdout.strip() if r.returncode == 0 else None
+
+
+def observed_go_executable(command_env):
+    executable = shutil.which('go', path=command_env.get('PATH'))
+    if executable is None:
+        return None
+    try:
+        selected = Path(executable).absolute()
+        path = selected.resolve(strict=True)
+        limit = 64 * 1024 * 1024
+        if not path.is_file() or not 0 < path.stat().st_size <= limit:
+            return None
+        with path.open('rb') as stream:
+            raw = stream.read(limit + 1)
+        if 0 < len(raw) <= limit:
+            return {'path': str(path), 'selected_path': str(selected), 'sha256': hashlib.sha256(raw).hexdigest()}
+    except (OSError, RuntimeError):
+        return None
+    return None
 
 def terminate(proc: subprocess.Popen, force: bool = False) -> None:
     if os.name == 'posix':
@@ -51,16 +71,22 @@ def main() -> int:
     folder.mkdir(parents=True, mode=0o700)
     stdout = folder / 'stdout.txt'; stderr = folder / 'stderr.txt'
     start = dt.datetime.now(dt.timezone.utc).isoformat(); before = source_hash()
+    commit_before = git('rev-parse', 'HEAD')
+    git_status_before = git('status', '--porcelain')
+    command_env = environment()
+    go_before = observed_go_executable(command_env) if command[0] == 'go' else None
+    invocation = [go_before['path'], *command[1:]] if go_before is not None else command
     versions = {}
-    for name, args in {'go': ['go', 'version'], 'python': [sys.executable, '--version'], 'git': ['git', '--version']}.items():
+    go_probe = go_before['path'] if go_before is not None else 'go'
+    for name, args in {'go': [go_probe, 'version'], 'python': [sys.executable, '--version'], 'git': ['git', '--version']}.items():
         try:
-            r = subprocess.run(args, text=True, capture_output=True, timeout=10)
+            r = subprocess.run(args, cwd=ROOT, env=command_env, text=True, capture_output=True, timeout=10)
             versions[name] = r.stdout.strip() if r.returncode == 0 else 'UNAVAILABLE'
         except (OSError, subprocess.TimeoutExpired): versions[name] = 'UNAVAILABLE'
     monotonic = time.monotonic(); reason = None; last_progress = monotonic; updates = 0; progress_error = None
     with stdout.open('wb') as out, stderr.open('wb') as err:
         try:
-            proc = subprocess.Popen(command, cwd=ROOT, env=environment(), stdout=out, stderr=err, start_new_session=(os.name == 'posix'))
+            proc = subprocess.Popen(invocation, cwd=ROOT, env=command_env, stdout=out, stderr=err, start_new_session=(os.name == 'posix'))
             while proc.poll() is None:
                 if a.progress_file and time.monotonic() - last_progress >= a.progress_seconds:
                     last_progress = time.monotonic()
@@ -87,6 +113,7 @@ def main() -> int:
     after = source_hash()
     record = {'schema_version': 1, 'evidence_type': 'command', 'run_id': run_id, 'category': a.category,
               'requirements': [x for x in a.requirements.split(',') if x],
+              'commit_before': commit_before, 'git_status_before': git_status_before,
               'commit': git('rev-parse', 'HEAD'), 'git_status': git('status', '--porcelain'),
               'source_before': before, 'source_after': after,
               'command': command, 'cwd': str(ROOT), 'environment': {'system': platform.system(), 'machine': platform.machine(), 'versions': versions},
@@ -96,6 +123,10 @@ def main() -> int:
               'stdout_sha256': sha(stdout), 'stderr_sha256': sha(stderr),
               'status': 'PASS' if code == 0 and reason is None and before == after else 'FAIL',
               'termination_reason': reason, 'scope': 'command only; not whole-product release approval'}
+    if command[0] == 'go':
+        record['environment']['go_executable'] = go_before
+        record['go_executable_after'] = observed_go_executable(command_env)
+        record['invoked_executable'] = invocation[0]
     if a.progress_file:
         record['progress_observation'] = {'updates': updates, 'last_error': progress_error,
                                           'scope': 'Best-effort diagnostics; no qualification authority.'}

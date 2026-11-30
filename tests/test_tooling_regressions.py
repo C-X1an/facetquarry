@@ -177,19 +177,77 @@ class ReleaseEvidence(unittest.TestCase):
         data=self.complete()
         # These fixtures lack the corresponding execution or transport proof.
         for key,kind in release_gate.GATE_KINDS.items():
-            if kind not in ('benchmark_coverage', 'resource', 'export_audit'):
+            if kind not in ('benchmark_coverage', 'resource', 'export_audit', 'toolchain'):
                 for ref in data['gate_evidence'][key]:
                     self.assertEqual(release_gate.validate_reference(ref,IDENTITY,self.root,kind),[])
         errors=release_gate.assess(data,IDENTITY,self.root)
         self.assertTrue(any('verified reference envelope missing' in e for e in errors))
         self.assertTrue(any('reader profiles1/4/16' in e for e in errors))
         global_errors=[e for e in errors if not e.startswith('AC-')]
-        self.assertTrue(all(e.startswith(('full_benchmark_complete:', 'resource_inventory_complete:', 'public_export_audited:'))
+        self.assertTrue(all(e.startswith(('full_benchmark_complete:', 'resource_inventory_complete:',
+                                         'public_export_audited:', 'supported_toolchain:'))
                             for e in global_errors))
 
     def test_generic_command_does_not_prove_any_locked_criterion(self):
         errors=release_gate.assess(self.complete(),IDENTITY,self.root)
         self.assertEqual({e.split(':',1)[0] for e in errors if e.startswith('AC-')}, {f'AC-{i:03d}' for i in range(1,25)})
+
+    def test_toolchain_version_claim_requires_current_compiler_and_package_evidence(self):
+        data = self.complete()
+        errors = release_gate.assess(data, IDENTITY, self.root)
+        self.assertTrue(any(error.startswith('supported_toolchain:') and 'command evidence' in error
+                            for error in errors))
+
+    def test_toolchain_observes_local_linux_compiler_and_full_package_starts(self):
+        settings = {'GOVERSION': 'go1.27.3', 'GOOS': 'linux', 'GOARCH': 'amd64',
+                    'GOHOSTOS': 'linux', 'GOHOSTARCH': 'amd64', 'GOTOOLCHAIN': 'local', 'GOFLAGS': '',
+                    'GOWORK': 'off', 'GOMOD': '/fq/source/go.mod',
+                    'GOROOT': '/fq/sdk/go', 'GOTOOLDIR': '/fq/sdk/go/pkg/tool/linux_amd64'}
+        events = [{'Action': action, 'Package': package} for package in sorted(release_gate.GO_TEST_PACKAGES)
+                  for action in ('start', 'pass')]
+        args = ['go', 'test', '-json', '-count=1', './...']
+        for case, message in ((None, None), ('auto', 'build overrides'), ('cross', 'unsupported'),
+                              ('compiler', 'compiler output'), ('packages', 'execution starts'),
+                              ('dirty start', 'checkout'), ('reused', 'observation is invalid or reused'),
+                              ('swapped driver', 'Go executable changed'),
+                              ('different executable', 'did not invoke the observed executable')):
+            with self.subTest(case=case):
+                active = dict(settings)
+                if case == 'auto':
+                    active['GOTOOLCHAIN'] = 'auto'
+                if case == 'cross':
+                    active['GOHOSTOS'] = 'windows'
+                package_events = events[1:] if case == 'packages' else events
+                invocations = {
+                    'driver': (['go', 'version'], b'go version go1.27.3 linux/amd64\n'),
+                    'settings': (['go', 'env', '-json', *release_gate.GO_SETTINGS], json.dumps(active).encode()),
+                    'compiler': (['go', 'tool', 'compile', '-V=full'],
+                                 b'compile version go1.27.4\n' if case == 'compiler' else b'compile version go1.27.3\n'),
+                    'packages': (args, b''.join(json.dumps(row).encode() + b'\n' for row in package_events)),
+                }
+                record = dict(schema_version=1, evidence_type='toolchain', source=IDENTITY, status='PASS',
+                              commit='1' * 40, go='go1.27.3', platform='linux/amd64', runtime_verified=True)
+                for name, (argv, out) in invocations.items():
+                    packet = self.stream_record(name, argv, out)
+                    path = packet['receipt']['path']
+                    receipt = json.loads((self.root / path).read_bytes())
+                    receipt.update(cwd='/fq/source', commit_before=receipt['commit'],
+                                   git_status_before=' M go.mod' if case == 'dirty start' and name == 'compiler' else '',
+                                   run_id='driver' if case == 'reused' else name)
+                    receipt['environment']['machine'] = 'x86_64'
+                    selected = {'path': '/fq/sdk/go/bin/go', 'selected_path': '/fq/bin/go', 'sha256': '2' * 64}
+                    receipt['environment']['go_executable'] = selected
+                    receipt['go_executable_after'] = (dict(selected, sha256='3' * 64)
+                        if case == 'swapped driver' and name == 'compiler' else selected)
+                    receipt['invoked_executable'] = ('/fq/another/go'
+                        if case == 'different executable' and name == 'compiler' else selected['path'])
+                    packet['receipt'] = self.ref(receipt, name=path)
+                    record[name] = packet
+                findings = release_gate.validate_reference(self.ref(record, 'toolchain'), IDENTITY, self.root)
+                if message is None:
+                    self.assertEqual(findings, [])
+                else:
+                    self.assertTrue(any(message in finding for finding in findings), findings)
 
     def test_go_criterion_requires_its_recorded_case_and_bound_stream(self):
         data=self.complete()
