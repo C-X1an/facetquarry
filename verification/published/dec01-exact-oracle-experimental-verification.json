@@ -1,0 +1,35 @@
+{
+  "status": "EXPERIMENTAL",
+  "commit": "3fae297bbdd9efd7e380b046d51a3a8c0c0dd9fc",
+  "source": "c1f6097b950b0ba7b328f259e40ecf83f1d4a20d90343b999944c30cead635f4",
+  "release_qualification": false,
+  "historical_oracle_replay": {
+    "status": "PASS",
+    "historical_source": "4923b6544b456a5c9cbb91239ee22925551910f087cd4ad781ed919494f5e799",
+    "historical_commit": "a9909ed7d0e744457e8b91c677e206b1555a50d1",
+    "archive_sha256": "93d8465c8d0c1cce8c6dd851745ee426fec7e07018e72ca289fb7420fb44db10",
+    "seeded_cases": 1000,
+    "historical_native_cli_captures_replayed": 2000,
+    "original_comparison_bytes": 7701243,
+    "original_comparison_sha256": "a8c8c3f048ed23a54c96213ad070aa765d958f6a6942ae561b3d5234aca15759",
+    "new_native_project_calls": 0,
+    "current_criterion_qualification": false
+  },
+  "current_native_oracle": "NOT RUN",
+  "focused_developmental_tests": {
+    "passed": 64,
+    "skipped": 0,
+    "platform": "Windows",
+    "stderr_sha256": "e0c7b15223c3b866981bcfe330479a584176bb25436c59114824008f2d3ae054"
+  },
+  "public_export": {
+    "path": "verification/published/dec01-exact-oracle-export-audit.json",
+    "sha256": "ce73fdb4a1a13a2cca5761e340f03293efdde99d76bcc923236cc6872178f5ed",
+    "kind": "export_audit"
+  },
+  "lock_integrity": {
+    "path": "verification/published/dec01-exact-oracle-lock-controls.json",
+    "sha256": "5b92a7694de3c5db019b0bf07be77ee86f2bf7757d3791a1654dc7dc23d7ddd2",
+    "kind": "integrity_controls"
+  }
+}

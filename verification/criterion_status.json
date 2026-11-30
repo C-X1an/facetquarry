@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "source": "6c8dff8903cc88c4aaf5a8a02a15df6f8f3a8e7a36c06860eb3198185df619f0",
+  "source": "c1f6097b950b0ba7b328f259e40ecf83f1d4a20d90343b999944c30cead635f4",
   "assessment": "EXPERIMENTAL_NOT_RELEASE_QUALIFIED",
   "supported_toolchain": false,
   "independent_review_complete": false,
@@ -115,11 +115,11 @@
     {
       "id": "AC-018",
       "status": "PASS",
-      "qualification": "Recorded committed-tree and Gitleaks audits with identical Git scope.",
+      "qualification": "Committed public tree and Gitleaks share the same refs and tree.",
       "receipts": [
         {
-          "path": "verification/published/nov30-reference-v2-export-audit.json",
-          "sha256": "48093d78b6466aad2c6d213ebd461222b42600833231e89e554d26c0ad891832",
+          "path": "verification/published/dec01-exact-oracle-export-audit.json",
+          "sha256": "ce73fdb4a1a13a2cca5761e340f03293efdde99d76bcc923236cc6872178f5ed",
           "kind": "export_audit"
         }
       ]
@@ -157,11 +157,11 @@
     {
       "id": "AC-024",
       "status": "PASS",
-      "qualification": "Both intentional defects were detected and scratch files were restored byte for byte.",
+      "qualification": "Both intentional lock defects failed and were restored byte for byte.",
       "receipts": [
         {
-          "path": "verification/published/nov30-reference-v2-lock-controls.json",
-          "sha256": "6b6be2c26b96c19380dcce4589ac8ec352fdf5f0df2f7c006f7b0e6673832aa8",
+          "path": "verification/published/dec01-exact-oracle-lock-controls.json",
+          "sha256": "5b92a7694de3c5db019b0bf07be77ee86f2bf7757d3791a1654dc7dc23d7ddd2",
           "kind": "integrity_controls"
         }
       ]
@@ -170,8 +170,8 @@
   "gate_evidence": {
     "public_export_audited": [
       {
-        "path": "verification/published/nov30-reference-v2-export-audit.json",
-        "sha256": "48093d78b6466aad2c6d213ebd461222b42600833231e89e554d26c0ad891832",
+        "path": "verification/published/dec01-exact-oracle-export-audit.json",
+        "sha256": "ce73fdb4a1a13a2cca5761e340f03293efdde99d76bcc923236cc6872178f5ed",
         "kind": "export_audit"
       }
     ]

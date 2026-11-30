@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "evidence_type": "integrity_controls",
+  "status": "PASS",
+  "source": "c1f6097b950b0ba7b328f259e40ecf83f1d4a20d90343b999944c30cead635f4",
+  "commit": "3fae297bbdd9efd7e380b046d51a3a8c0c0dd9fc",
+  "receipt": {
+    "path": "verification/published/dec01-exact-oracle-locks-receipt.json",
+    "sha256": "a5019cb58cbacc19aaf07f83224e003488d1cd3385a17929d4167bb2656addab"
+  },
+  "stdout": {
+    "path": "verification/published/dec01-exact-oracle-locks-stdout.txt",
+    "sha256": "0bd579f5af5264b7b69441e529cf54011d1a373069d9477e0a4287ffa340dd19"
+  },
+  "stderr": {
+    "path": "verification/published/dec01-exact-oracle-empty.txt",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

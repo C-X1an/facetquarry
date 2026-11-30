@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "evidence_type": "command",
+  "run_id": "20261130T161629Z-4b0d185658",
+  "category": "nov30-oracle-committed-export",
+  "requirements": [
+    "AC-018"
+  ],
+  "commit_before": "3fae297bbdd9efd7e380b046d51a3a8c0c0dd9fc",
+  "git_status_before": "",
+  "commit": "3fae297bbdd9efd7e380b046d51a3a8c0c0dd9fc",
+  "git_status": "",
+  "source_before": "c1f6097b950b0ba7b328f259e40ecf83f1d4a20d90343b999944c30cead635f4",
+  "source_after": "c1f6097b950b0ba7b328f259e40ecf83f1d4a20d90343b999944c30cead635f4",
+  "command": [
+    "python3",
+    "-B",
+    "scripts/public_audit.py",
+    "--release"
+  ],
+  "environment": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "versions": {
+      "go": "go version go1.27.4 windows/amd64",
+      "python": "Python 3.13.14",
+      "git": "git version 2.52.0.windows.1"
+    }
+  },
+  "started_at": "2026-11-30T16:16:29.797603+00:00",
+  "ended_at": "2026-11-30T16:16:49.369936+00:00",
+  "duration_seconds": 19.18894819985144,
+  "exit_code": 0,
+  "stdout_sha256": "0f5a2cb714ae380be70e675dacb232acb9d87dda5bfee21361b5a5bec216c4df",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "status": "PASS",
+  "termination_reason": null,
+  "original_receipt_sha256": "275cdfa36eeb70ad7fe0c425c04567620a915ce7907960a7ce9718344bcb52a2",
+  "curation": "Local path fields omitted. Captured stream digests unchanged."
+}

@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "evidence_type": "export_audit",
+  "status": "PASS",
+  "source": "c1f6097b950b0ba7b328f259e40ecf83f1d4a20d90343b999944c30cead635f4",
+  "commit": "3fae297bbdd9efd7e380b046d51a3a8c0c0dd9fc",
+  "tree": "c907f41abe0a0e0a42e12e573cdf091f8ce7c355",
+  "findings": [],
+  "current_tree_files": 754,
+  "allowlist_audited": true,
+  "history_audited": true,
+  "tree_audit": {
+    "receipt": {
+      "path": "verification/published/dec01-exact-oracle-tree-audit-receipt.json",
+      "sha256": "78d4ea9d83fb4069122d9a0fcdb1add3bc87d760df7641f58f61ce84fa9ba918"
+    },
+    "stdout": {
+      "path": "verification/published/dec01-exact-oracle-tree-audit-stdout.gz",
+      "sha256": "cefc673d1262249723370a207dfe57b0c10ff13b19910068d5dc9595482abb34",
+      "encoding": "gzip",
+      "decoded_sha256": "0f5a2cb714ae380be70e675dacb232acb9d87dda5bfee21361b5a5bec216c4df"
+    },
+    "stderr": {
+      "path": "verification/published/dec01-exact-oracle-empty.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "secret_scan": {
+    "receipt": {
+      "path": "verification/published/dec01-exact-oracle-secret-scan-receipt.json",
+      "sha256": "b28d9a1c3f85bde5a9bb9803bed10a5bec42b19ea2e4aae6e58c0534fd0a10d8"
+    },
+    "stdout": {
+      "path": "verification/published/dec01-exact-oracle-secret-scan-stdout.txt",
+      "sha256": "eafafb5222f2de299aa09fad19551daeb2823bef963596e17fa4b04c3eee0b5d"
+    },
+    "stderr": {
+      "path": "verification/published/dec01-exact-oracle-secret-scan-stderr.txt",
+      "sha256": "3915f0f07d339360521d50d4217108983d530914660b782e508b7e46d593bbda"
+    }
+  },
+  "reviewed_allowlist": {
+    "path": "verification/published/dec01-exact-oracle-reviewed-allowlist.json.gz",
+    "sha256": "9846112a3b9bc94d691c218f72e9ea3a315eb6431d9045ee2528c346dda28776",
+    "encoding": "gzip",
+    "decoded_sha256": "b4b9596ee9042ce25176f71b4be0be8a4265ca34f7dd79db54e8cdc1bae2c555"
+  }
+}
