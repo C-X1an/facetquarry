@@ -1,8 +1,11 @@
 """Bounded analyzer unit controls with synthetic records; no engine integration."""
 import copy
+import gzip
+import io
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
@@ -35,6 +38,20 @@ def analyze(parts):
         return a.analyze_cell(Path('.'),'fixture',cell,summary,config,provenance,SOURCE,truth)
 
 class AnalyzerControls(unittest.TestCase):
+    def test_sample_admission_bounds_compressed_and_decoded_inputs(self):
+        samples = b'{"query":0}\n{"query":1}\n'
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            raw = gzip.compress(samples, mtime=0)
+            archived = folder / 'cell.samples.jsonl.gz'
+            archived.write_bytes(raw)
+            with patch.object(a, 'MAX_COMPRESSED_SAMPLE_BYTES', len(raw) - 1):
+                with self.assertRaisesRegex(ValueError, 'compressed sample file'):
+                    list(a.raw_samples(folder, 'cell', {'samples_sha256': a.digest(archived)}))
+        with patch.object(a, 'MAX_DECODED_SAMPLE_BYTES', len(samples) - 1):
+            with self.assertRaisesRegex(ValueError, 'decoded sample stream'):
+                list(a.sample_rows(io.BytesIO(samples)))
+
     def test_defensive_response_contract_and_legacy_scope(self):
         for mutation in (dict(exact=True),dict(plan='exact'),dict(distance_evaluations=1000001),
                          dict(schema_version=True),dict(hits=[{'id':'r000000','distance':-1}])):

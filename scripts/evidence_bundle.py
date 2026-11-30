@@ -485,8 +485,11 @@ def selected_layout(paths, records):
                 'member outside selected layout')
 
 
-def verify_stream(reader, output, *, _member_progress=None):
-    manifest = json.loads(transport_item(reader, 'manifest.json', MAX_MANIFEST), object_pairs_hook=unique_object)
+def verify_stream(reader, output, *, _member_progress=None, observe_member=None, manifest_sha256=None):
+    raw_manifest = transport_item(reader, 'manifest.json', MAX_MANIFEST)
+    if manifest_sha256 is not None:
+        require(hashlib.sha256(raw_manifest).hexdigest() == manifest_sha256, 'transport manifest identity differs')
+    manifest = json.loads(raw_manifest, object_pairs_hook=unique_object)
     require(manifest['schema'] == SCHEMA and manifest['evidence_type'] == 'lossless_directory_member_transport'
             and manifest['recovery_scope'] == SCOPE, 'invalid manifest schema')
     identity(manifest['source'], manifest['commit'], manifest['run_id'])
@@ -510,6 +513,8 @@ def verify_stream(reader, output, *, _member_progress=None):
         output.mkdir()
     for index, r in enumerate(records, 1):
         raw = decoded(transport_item(reader, r['payload_name'], r['payload_bytes']), r)
+        if observe_member is not None:
+            observe_member(r, raw)
         if output is not None:
             target = output.joinpath(*PurePosixPath(r['path']).parts)
             if r['directory']:
@@ -530,17 +535,18 @@ def verify_stream(reader, output, *, _member_progress=None):
             'commit': manifest['commit'], 'run_id': manifest['run_id'], 'recovery_scope': SCOPE}
 
 
-def verify(bundle, output=None, *, _member_progress=None):
+def verify(bundle, output=None, *, _member_progress=None, observe_member=None, manifest_sha256=None):
     bundle = no_links(bundle)
     require(bundle.is_file() and bundle.stat().st_size <= MAX_OUTPUT, 'bundle size exceeds admission')
     if output is not None:
         # Verify the full bundle before creating even a partial recovery tree.
-        verify(bundle)
+        verify(bundle, manifest_sha256=manifest_sha256)
         output = Path(os.path.abspath(output))
         no_links(output.parent)
         require(not os.path.lexists(output), 'recovery directory already exists')
     with bundle.open('rb') as compressed:
-        return verify_stream(XZReader(compressed), output, _member_progress=_member_progress)
+        return verify_stream(XZReader(compressed), output, _member_progress=_member_progress,
+                             observe_member=observe_member, manifest_sha256=manifest_sha256)
 
 
 def main():

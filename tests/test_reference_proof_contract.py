@@ -6,6 +6,7 @@ inner-format layer, which the descriptor controls exercise independently.
 """
 import copy
 import csv
+import gzip
 import io
 import json
 from pathlib import Path
@@ -259,8 +260,37 @@ class ReferenceProofContract(unittest.TestCase):
             with self.subTest(key=key), self.assertRaises(ValueError): fixture.check()
 
 
+class ArchivedReplay(unittest.TestCase):
+    def test_archive_pairs_need_matching_members_and_manifest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = root / 'samples'
+            data.mkdir()
+            samples = gzip.compress(b'{"query":0}\n', mtime=0)
+            (data / 'first.samples.jsonl.gz').write_bytes(samples)
+            (data / 'first.summary.json').write_bytes(json_bytes({'samples_sha256': q.sha(samples)}))
+            archive = root / 'complete.bundle.xz'
+            q.bundle_tool.pack(root, archive, SOURCE, COMMIT, CONTEXT['github_run_id'], ['samples'])
+            observed = []
+            def consume(cid, _, rows):
+                observed.append((cid, list(rows)))
+            cells = {'first': {}, 'absent': {}}
+            result = q.archived_cells(archive, 'samples', cells, {'first'}, consume)
+            self.assertEqual(result['source'], SOURCE)
+            self.assertEqual(observed, [('first', [{'query': 0}])])
+            with self.assertRaisesRegex(ValueError, 'denominator'):
+                q.archived_cells(archive, 'samples', cells, set(cells), consume)
+            with self.assertRaisesRegex(ValueError, 'manifest identity'):
+                q.archived_cells(archive, 'samples', cells, {'first'}, consume, '0' * 64)
+            (data / 'first.summary.json').write_bytes(json_bytes({'samples_sha256': '0' * 64}))
+            mismatch = root / 'mismatch.bundle.xz'
+            q.bundle_tool.pack(root, mismatch, SOURCE, COMMIT, CONTEXT['github_run_id'], ['samples'])
+            with self.assertRaisesRegex(ValueError, 'summary and archived samples'):
+                q.archived_cells(mismatch, 'samples', cells, {'first'}, consume)
+
+
 class TinyTransportEnvelope(unittest.TestCase):
-    """Real tiny codec roundtrip; the separately tested inner layer is stubbed."""
+    """Real tiny codec roundtrip; scientific format and replay are separate layers."""
     @classmethod
     def setUpClass(cls):
         cls.temporary = tempfile.TemporaryDirectory()
@@ -325,9 +355,11 @@ class TinyTransportEnvelope(unittest.TestCase):
                 self.assertEqual(q.sha(inputs[label]), members[ref['path']]['original_sha256'])
                 self.assertEqual(len(inputs[label]), members[ref['path']]['original_bytes'])
             return {'concurrency': 1, 'run_context': dict(CONTEXT)}
-        with patch.object(q, 'check_inner', side_effect=checked_inner) as checked:
+        with (patch.object(q, 'check_inner', side_effect=checked_inner) as checked,
+              patch.object(q, 'verify_frozen_replay', return_value={'synthetic transport boundary': True}) as replay):
             result = q.validate_envelope(envelope, self.root, SOURCE, required_members=required_members)
             checked.assert_called_once()
+            replay.assert_called_once()
             return result
 
     def test_actual_tiny_bundle_and_curated_bytes_accept(self):

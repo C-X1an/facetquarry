@@ -11,6 +11,7 @@ import csv
 import datetime
 import gzip
 import hashlib
+import io
 import itertools
 import json
 import math
@@ -20,6 +21,8 @@ import statistics
 
 BOOTSTRAPS=2000
 BOOTSTRAP_SEED=20261023
+MAX_COMPRESSED_SAMPLE_BYTES = 64 * 1024 * 1024
+MAX_DECODED_SAMPLE_BYTES = 64 * 1024 * 1024
 PROOF_OUTPUTS = {
     'analysis': 'analysis.json',
     'cells_csv': 'per-seed-cells.csv',
@@ -83,12 +86,23 @@ def group_key(cell,seed=True,method=True):
     return tuple(cell[n] for n in names)
 
 def raw_samples(folder,cid,summary):
-    path=folder/(cid+'.samples.jsonl.gz')
-    if digest(path)!=summary.get('samples_sha256'):raise ValueError('raw compressed SHA mismatch')
-    with gzip.open(path,'rt',encoding='utf-8') as f:
-        while line:=f.readline(2_000_001):
-            require(len(line)<=2_000_000,'sample line exceeds admitted bound')
-            item=json.loads(line);require(isinstance(item,dict),'sample is not an object');yield item
+    path = folder / (cid + '.samples.jsonl.gz')
+    with path.open('rb') as f:
+        raw = f.read(MAX_COMPRESSED_SAMPLE_BYTES + 1)
+    require(len(raw) <= MAX_COMPRESSED_SAMPLE_BYTES, 'compressed sample file exceeds admission')
+    require(hashlib.sha256(raw).hexdigest() == summary.get('samples_sha256'), 'raw compressed SHA mismatch')
+    with gzip.GzipFile(fileobj=io.BytesIO(raw)) as f:
+        yield from sample_rows(f)
+
+
+def sample_rows(stream):
+    total = 0
+    while line := stream.readline(2_000_001):
+        total += len(line)
+        require(len(line) <= 2_000_000 and total <= MAX_DECODED_SAMPLE_BYTES, 'decoded sample stream exceeds admission')
+        item = json.loads(line.decode('utf-8', 'strict'))
+        require(isinstance(item,dict),'sample is not an object')
+        yield item
 
 def validate_summary(summary,cell,config,provenance,source):
     require(isinstance(summary,dict),'summary is not an object')
@@ -157,11 +171,15 @@ def response_values(response,cell,config,generation,budget=1_000_000):
     return ids,order,eligible,count
 
 def exact_truth(folder,cid,summary,expected_cell,config,provenance,source):
+    return exact_truth_from_samples(raw_samples(folder,cid,summary),summary,expected_cell,config,provenance,source)
+
+
+def exact_truth_from_samples(samples,summary,expected_cell,config,provenance,source):
     validate_summary(summary,expected_cell,config,provenance,source)
     if summary.get('status')!='PASS' or summary.get('source')!=source or summary.get('provenance')!=provenance:
         raise ValueError('exact baseline is missing, failed or stale')
     truth={};seen=set()
-    for item in raw_samples(folder,cid,summary):
+    for item in samples:
         q=item['query'];rep=item['repetition'];r=item.get('response')
         if type(q) is not int or not 0<=q<config['queries'] or type(rep) is not int or not 0<=rep<config['repetitions'] or (q,rep) in seen:
             raise ValueError('exact baseline sample coverage invalid')
@@ -178,6 +196,10 @@ def exact_truth(folder,cid,summary,expected_cell,config,provenance,source):
     return {'queries':truth,'corpus_sha256':summary['corpus_sha256'],'generation':summary['generation']}
 
 def analyze_cell(folder,cid,cell,summary,config,provenance,source,truth):
+    return analyze_cell_from_samples(raw_samples(folder,cid,summary),cid,cell,summary,config,provenance,source,truth)
+
+
+def analyze_cell_from_samples(samples,cid,cell,summary,config,provenance,source,truth):
     errors=[];timings=[];recalls=[];work=[];seen=set();responses={};errors_calls=0;deficits=0;empty=0;invalid_ids=0
     row={'grid_id':cid,**{k:v for k,v in cell.items() if k!='filter'},'collector_status':summary.get('status','MISSING'),
          'collector_errors':summary.get('errors',[]),'stage':summary.get('stage'),'sample_count':0}
@@ -190,7 +212,7 @@ def analyze_cell(folder,cid,cell,summary,config,provenance,source,truth):
             require(truth is not None,'complete exact baseline unavailable')
             require(summary['corpus_sha256']==truth['corpus_sha256'] and summary['generation']==truth['generation'],
                     'cell corpus/generation differs from exact baseline')
-            for item in raw_samples(folder,cid,summary):
+            for item in samples:
                 q=item['query'];rep=item['repetition'];ns=item['nanoseconds']
                 if type(q) is not int or not 0<=q<config['queries'] or type(rep) is not int or not 0<=rep<config['repetitions'] or (q,rep) in seen:
                     raise ValueError('invalid/duplicate query-repetition index')
@@ -302,11 +324,15 @@ def paired_effects(rows,config,draws):
                             'estimand':'Mean of five per-seed differences or ratios of per-cell summaries, with identical seed indices resampled jointly; not pooled/query-level speedup.'})
     return comparisons
 
+def csv_values(row):
+    return {k: json.dumps(v,separators=(',',':')) if isinstance(v,(dict,list,tuple)) else v for k,v in row.items()}
+
+
 def write_csv(path,rows):
     keys=list(dict.fromkeys(k for row in rows for k in row))
     with path.open('w',encoding='utf-8',newline='') as f:
         writer=csv.DictWriter(f,fieldnames=keys,lineterminator='\n');writer.writeheader()
-        for row in rows:writer.writerow({k:json.dumps(v,separators=(',',':')) if isinstance(v,(dict,list,tuple)) else v for k,v in row.items()})
+        for row in rows:writer.writerow(csv_values(row))
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('folder',type=Path);p.add_argument('--grid',type=Path,required=True)

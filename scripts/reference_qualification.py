@@ -19,6 +19,7 @@ import re
 import stat
 import struct
 import zipfile
+import zlib
 
 from common import ROOT, source_hash
 import analyze_reference as analysis
@@ -382,6 +383,102 @@ def check_inner(record, inputs, members, identity):
     return {'concurrency': concurrency, 'cells': index, 'provenance': provenance, 'run_context': context, 'quota': quota}
 
 
+def archived_cells(path, folder, cells, wanted, observe, manifest_sha256=None):
+    """Read selected sample/summary pairs in transport order."""
+    prefix = folder + '/'
+    pending = None
+    seen = set()
+
+    def member(row, raw):
+        nonlocal pending
+        if row['directory'] or not row['path'].startswith(prefix):
+            return
+        name = row['path'][len(prefix):]
+        if name.endswith('.samples.jsonl.gz'):
+            suffix = '.samples.jsonl.gz'
+        elif name.endswith('.summary.json'):
+            suffix = '.summary.json'
+        else:
+            return
+        cid = name[:-len(suffix)]
+        require(cid in cells, 'unexpected archived cell: ' + cid)
+        if cid not in wanted:
+            return
+        if suffix == '.samples.jsonl.gz':
+            require(pending is None and cid not in seen, 'duplicate or out-of-order archived samples: ' + cid)
+            require(len(raw) <= analysis.MAX_COMPRESSED_SAMPLE_BYTES, 'compressed archived samples exceed admission')
+            pending = (cid, raw)
+            return
+        require(pending is not None and pending[0] == cid, 'missing matching archived samples: ' + cid)
+        summary = json.loads(raw)
+        require(sha(pending[1]) == summary['samples_sha256'], 'summary and archived samples differ: ' + cid)
+        try:
+            with gzip.GzipFile(fileobj=io.BytesIO(pending[1])) as stream:
+                observe(cid, summary, analysis.sample_rows(stream))
+        except (EOFError, zlib.error) as error:
+            raise ValueError('invalid compressed samples: ' + cid) from error
+        seen.add(cid)
+        pending = None
+
+    receipt = bundle_tool.verify(path, observe_member=member, manifest_sha256=manifest_sha256)
+    require(pending is None and seen == wanted, 'archived cell denominator differs')
+    return receipt
+
+
+def replay_cells(path, folder, config, provenance, identity, csv_raw, *, manifest_sha256=None):
+    """Recompute per-cell results without extracting the measurement archive."""
+    cells = analysis.expected_cells(config)
+    exact = {cid for cid, cell in cells.items() if cell['mode'] == 'exact'}
+    observed_csv = csv.DictReader(io.StringIO(csv_raw.decode('utf-8')))
+    columns = observed_csv.fieldnames
+    require(columns and len(columns) == len(set(columns)), 'invalid replay CSV columns')
+    expected = {}
+    for row in observed_csv:
+        cid = row['grid_id']
+        require(cid in cells and cid not in expected and None not in row, 'invalid replay CSV cell coverage')
+        expected[cid] = row
+    require(expected.keys() == cells.keys(), 'replay CSV cell denominator differs')
+    truth = {}
+
+    def baseline(cid, summary, samples):
+        cell = cells[cid]
+        key = analysis.group_key(cell, method=False)
+        require(key not in truth, 'duplicate exact replay baseline')
+        truth[key] = analysis.exact_truth_from_samples(samples, summary, cell, config, provenance, identity)
+
+    first = archived_cells(path, folder, cells, exact, baseline, manifest_sha256)
+    require(first['source'] == identity, 'raw replay bundle source differs')
+    total = 0
+
+    def check(cid, summary, samples):
+        nonlocal total
+        cell = cells[cid]
+        key = analysis.group_key(cell, method=False)
+        row = analysis.analyze_cell_from_samples(samples, cid, cell, summary, config, provenance, identity, truth[key])
+        require(row['analysis_status'] == 'PASS', 'archived sample replay failed: ' + cid)
+        total += row['sample_count']
+        if cell['n'] == 10000 and cell['filter_label'] == 'all' and cell['mode'] == 'graph' and cell['ef'] == 128:
+            row['recall_target_status'] = analysis.target_status(row)
+        elif 'recall_target_status' in columns:
+            row['recall_target_status'] = None
+        rendered = {column: '' if value is None else str(value)
+                    for column, value in analysis.csv_values(row).items()}
+        require(rendered == expected[cid], 'per-cell analysis differs from replayed raw samples: ' + cid)
+
+    second = archived_cells(path, folder, cells, set(cells), check, manifest_sha256)
+    require(first == second and total == len(cells) * config['queries'] * config['repetitions'],
+            'raw replay source, custody or sample denominator differs')
+    return {'cells': len(cells), 'baseline_cells': len(exact), 'samples': total}
+
+
+def verify_frozen_replay(path, execution, inputs, proof, identity, manifest_sha256):
+    result = replay_cells(path, execution['folder'], execution['config'], proof['provenance'],
+                          identity, inputs['cells_csv'], manifest_sha256=manifest_sha256)
+    require(result['cells'] == 5400 and result['baseline_cells'] == 540 and result['samples'] == 5_400_000,
+            'frozen raw replay incomplete')
+    return result
+
+
 def create_execution(root, output):
     require(not output.exists(), 'execution output already exists')
     identity = source_hash(root)
@@ -448,14 +545,15 @@ def validate_envelope(record, root, identity, cache=None, *, required_members=No
             and bundle_tool.file_sha(path) == bundle_ref['sha256'], 'reference bundle identity differs')
     key = (str(path.resolve()), bundle_ref['sha256'])
     if cache is not None and key in cache:
-        manifest = cache[key]
+        manifest, manifest_sha256 = cache[key]
     else:
-        verified = bundle_tool.verify(path)
         with path.open('rb') as compressed:
-            manifest = json.loads(bundle_tool.transport_item(bundle_tool.XZReader(compressed), 'manifest.json', bundle_tool.MAX_MANIFEST))
+            raw = bundle_tool.transport_item(bundle_tool.XZReader(compressed), 'manifest.json', bundle_tool.MAX_MANIFEST)
+        manifest, manifest_sha256 = json.loads(raw), sha(raw)
+        verified = bundle_tool.verify(path, manifest_sha256=manifest_sha256)
         require(verified['source'] == identity == manifest['source'], 'bundle technical source differs')
         if cache is not None:
-            cache[key] = manifest
+            cache[key] = (manifest, manifest_sha256)
     members = {r['path']: r for r in manifest['members'] if not r['directory']}
     require(all(name in members and members[name]['original_sha256'] == digest
                 for name, digest in (required_members or {}).items()), 'required evidence is not in the verified bundle')
@@ -532,6 +630,13 @@ def validate_envelope(record, root, identity, cache=None, *, required_members=No
                 h.update(block)
         require(count == bundle_ref['bytes'] and h.hexdigest() == bundle_ref['sha256'], 'bundle bytes differ from actual artifact ZIP')
     require(manifest['commit'] == context['commit'] and manifest['run_id'] == context['github_run_id'], 'transport execution identity differs')
+    # The checked execution record already binds the CSV digest.
+    replay_key = ('raw-replay', key, sha(execution_raw))
+    replay = cache.get(replay_key) if cache is not None else None
+    if replay is None:
+        replay = verify_frozen_replay(path, execution, inputs, proof, identity, manifest_sha256)
+        if cache is not None:
+            cache[replay_key] = replay
     return proof
 
 
