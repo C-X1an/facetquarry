@@ -423,6 +423,7 @@ def export_audit_observation(record, identity, root):
             and scanned['source'] == identity and scanned['commit'] == commit
             and scanned['refs'] == observed['refs'] and scanned['argv'] == public_audit.scanner_command(tips)
             and scanned['status'] == 'PASS' and type(scanned['exit_code']) is int and scanned['exit_code'] == 0
+            and scanned['git_no_replace_objects'] is True
             and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', scanned['version'])
             and scanned['configuration_sha256'] == hashlib.sha256(public_audit.SCANNER_CONFIG.encode()).hexdigest(),
             'Gitleaks version, configuration, execution or Git ref scope differs')
@@ -448,11 +449,45 @@ def export_audit_observation(record, identity, root):
             and git('show', f'{commit}:{public_audit.ALLOWLIST}') == raw,
             'export inventory or reviewed manifest differs from the committed tree')
     git('merge-base', '--is-ancestor', commit, 'HEAD')
-    changes = git('diff', '--name-only', '--no-renames', '-z', commit, 'HEAD', '--').decode('utf-8').split('\0')[:-1]
-    require(all(path in ('verification/criterion_status.json', public_audit.ALLOWLIST)
-                or (path.startswith('verification/published/') and public_audit.path_name(path)
-                    and not public_audit.private_path(path)) for path in changes),
-            'current export contains non-evidence changes since the audited commit')
+    export_history(git, commit, tips)
+
+
+def export_history(git, audited_commit, audited_tips):
+    head = git('rev-parse', 'HEAD').decode('ascii').strip()
+    current_refs = public_audit.refs(git)
+    current_tips = public_audit.tip_oids(head, current_refs)
+    require(all(git('cat-file', '-t', tip).strip() == b'commit'
+                for tip in set(current_tips) - set(audited_tips)),
+            'new publication ref is not a commit in the reviewed scope')
+    rows = git('rev-list', '--topo-order', '--reverse', '--parents', *current_tips,
+               '--not', *audited_tips).decode('ascii').splitlines()
+    require(len(rows) <= public_audit.MAX_OBJECTS, 'new publication history exceeds audit admission')
+    allowed_parents = {audited_commit}
+    for row in rows:
+        commit, *parents = row.split()
+        require(len(parents) == 1 and parents[0] in allowed_parents,
+                'publication refs introduce history outside the reviewed export ancestry')
+        paths = git('diff-tree', '--no-commit-id', '--name-only', '--no-renames', '-r', '-z',
+                    parents[0], commit, '--').decode('utf-8').split('\0')[:-1]
+        require(all(path in ('verification/criterion_status.json', public_audit.ALLOWLIST)
+                    or (path.startswith('verification/published/') and public_audit.path_name(path)
+                        and not public_audit.private_path(path)) for path in paths),
+                'publication history contains non-evidence changes since the audited commit')
+        audit_export_object(git, commit, 'commit', 'commit-metadata.txt')
+        if paths:
+            for name, mode, kind, oid in public_audit.tree_rows(
+                    git('ls-tree', '-r', '-z', '--full-tree', commit, '--', *paths)):
+                require(kind == 'blob' and mode in ('100644', '100755'), 'invalid published evidence file mode')
+                audit_export_object(git, oid, kind, name)
+        allowed_parents.add(commit)
+    require(current_refs == public_audit.refs(git) and head == git('rev-parse', 'HEAD').decode('ascii').strip(),
+            'publication refs changed during evidence validation')
+
+
+def audit_export_object(git, oid, kind, label):
+    require(int(git('cat-file', '-s', oid)) <= public_audit.MAX_FILE
+            and not public_audit.problems(label, git('cat-file', kind, oid)),
+            'new publication evidence or commit metadata failed export review')
 
 
 def oracle_observation(record, identity, root):

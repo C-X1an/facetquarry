@@ -318,6 +318,27 @@ class ReleaseEvidence(unittest.TestCase):
         errors = release_gate.assess(data, IDENTITY, self.root)
         self.assertTrue(any(error.startswith('AC-018:') and 'command evidence' in error for error in errors))
 
+    def test_export_gate_checks_each_new_commit_and_each_publication_ref(self):
+        base, edit, restore, unrelated = (str(n) * 40 for n in range(1, 5))
+
+        def git(*args):
+            if args[0] == 'rev-parse':
+                return restore.encode() + b'\n'
+            if args[0] == 'for-each-ref':
+                return f'refs/heads/candidate {restore}\nrefs/heads/another {unrelated}\n'.encode()
+            if args[:2] == ('cat-file', '-t'):
+                return b'commit\n'
+            if args[0] == 'rev-list':
+                self.assertIn(unrelated, args)
+                return f'{edit} {base}\n{restore} {edit}\n'.encode()
+            if args[0] == 'diff-tree':
+                self.assertIn(edit, args)
+                return b'scripts/public_audit.py\0'
+            self.fail(f'unexpected Git query: {args}')
+
+        with self.assertRaisesRegex(ValueError, 'non-evidence changes'):
+            release_gate.export_history(git, base, [base])
+
     def test_digest_correct_failed_and_stale_summaries_reject(self):
         for changed in ({'status':'FAIL'}, {'source':'f'*64}):
             with self.subTest(changed=changed):

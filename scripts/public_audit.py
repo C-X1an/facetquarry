@@ -100,9 +100,9 @@ def objects(headers):
                 raise ValueError('unexpected Git object payload')
 
 
-def refs():
-    rows = git('for-each-ref', '--format=%(refname) %(objectname)').decode('utf-8').splitlines()
-    return dict(row.split(' ', 1) for row in rows)
+def refs(git_command=git):
+    lines = git_command('for-each-ref', '--format=%(refname) %(objectname)').decode('utf-8').splitlines()
+    return dict(line.split(' ', 1) for line in lines)
 
 
 def tip_oids(commit, ref_tips):
@@ -138,6 +138,7 @@ def scan():
     env = os.environ.copy()
     env.pop('GITLEAKS_CONFIG', None)
     env['GITLEAKS_CONFIG_TOML'] = SCANNER_CONFIG
+    env['GIT_NO_REPLACE_OBJECTS'] = '1'
     version = subprocess.run(['gitleaks', 'version'], cwd=ROOT, env=env, capture_output=True,
                              check=True, timeout=10).stdout.decode('ascii').strip()
     argv = scanner_command(tips)
@@ -148,6 +149,7 @@ def scan():
         raise ValueError('Git publication scope changed during scanner run')
     print(json.dumps({'schema_version': 1, 'evidence_type': 'secret_scan', 'source': source_hash(),
                       'commit': commit, 'refs': ref_tips, 'version': version, 'argv': argv,
+                      'git_no_replace_objects': env['GIT_NO_REPLACE_OBJECTS'] == '1',
                       'configuration_sha256': hashlib.sha256(SCANNER_CONFIG.encode()).hexdigest(),
                       'stdout_sha256': hashlib.sha256(result.stdout).hexdigest(), 'exit_code': result.returncode,
                       'status': 'PASS' if result.returncode == 0 else 'FAIL'}, indent=2))
