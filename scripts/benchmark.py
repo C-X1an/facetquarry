@@ -17,7 +17,7 @@ import random
 import statistics
 import time
 from common import ROOT,run,source_hash,executable
-from oracle import expected_prepared,prepare_records
+from oracle import f32,prepare_records
 from benchmark_support import command_attempt,host_metadata,memory_bytes,utc_now,Progress
 
 FACETS={0.2:'p20',0.05:'p05',0.01:'p01',0.001:'p001'}
@@ -43,6 +43,44 @@ def workload(n:int,dim:int,distribution:str,correlation:str,seed:int,query_count
 
 def percentile(values:list[int],q:float)->float:
     s=sorted(values);return float(s[max(0,math.ceil(q*len(s))-1)])
+
+def group_reference(records, vectors, filters, k):
+    """Share exhaustive scores across filters for one fixed alpha corpus."""
+    eligible = {label: set() for label in filters}
+    counts = {label: 0 for label in filters}
+    candidates = []
+    for record in records:
+        if record['tenant'] != 'alpha':
+            continue
+        labels = tuple(label for label, filt in filters.items()
+                       if all(record['metadata'].get(key) == value for key, value in filt.items()))
+        if labels:
+            name = record['id']
+            candidates.append((name, record['vector'], labels))
+            for label in labels:
+                eligible[label].add(name)
+                counts[label] += 1
+    truths = {label: [] for label in filters}
+    limits = {label: min(k, count) for label, count in counts.items()}
+    for vector in vectors:
+        query = [f32(value) for value in vector]
+        ranked = sorted((sum((a-b)*(a-b) for a, b in zip(query, row)), name, labels)
+                        for name, row, labels in candidates)
+        matches = {label: [] for label in filters}
+        incomplete = sum(bool(limit) for limit in limits.values())
+        for distance, name, labels in ranked:
+            for label in labels:
+                hits = matches[label]
+                limit = limits[label]
+                if len(hits) < limit:
+                    hits.append({'id': name, 'distance': distance})
+                    if len(hits) == limit:
+                        incomplete -= 1
+            if incomplete == 0:
+                break
+        for label, hits in matches.items():
+            truths[label].append(hits)
+    return truths, eligible
 
 def binary_provenance(identity: str) -> dict:
     binaries = {}
@@ -309,6 +347,9 @@ def main()->int:
             if args.limit_cells and completed_this_run>=args.limit_cells:
                 limited=limited or bool(pending);continue
             if not pending:continue
+            if args.limit_cells and len(pending) > args.limit_cells - completed_this_run:
+                pending = pending[:args.limit_cells - completed_this_run]
+                limited = True
             progress.phase('source_and_binary_proof',group=group,cell=None)
             if source_hash()!=identity:raise RuntimeError('source changed; refusing mixed-source benchmark')
             verify_binary_hashes(provenance)
@@ -320,7 +361,6 @@ def main()->int:
                 if source_hash()!=identity:raise RuntimeError('source changed during resource admission')
                 verify_binary_hashes(provenance)
                 for cid,cell in pending:
-                    if args.limit_cells and completed_this_run>=args.limit_cells:limited=True;break
                     summary={'cell':cell,'source':identity,'provenance':provenance,'status':'FAIL',
                              'stage':'admission','errors':['resource admission command failed'],
                              'started_at':admission['started_at'],'ended_at':utc_now(),
@@ -346,9 +386,8 @@ def main()->int:
                         with index_path.open('rb') as snapshot:
                             snapshot_sha = hashlib.file_digest(snapshot, 'sha256').hexdigest()
                 except (ValueError,TypeError) as failure:build_error='build_parse: '+str(failure)
-            truths={}
+            truths = eligible_by_filter = None
             for cid,cell in pending:
-                if args.limit_cells and completed_this_run>=args.limit_cells:limited=True;break
                 progress.phase('source_proof',cell=cid)
                 if source_hash()!=identity:raise RuntimeError('source changed during experiment')
                 started=utc_now();qbase=[{'vector':vector,'k':config['k'],'ef':cell['ef'],'budget':1000000,'mode':cell['mode'],'filter':cell['filter']} for vector in vectors]
@@ -361,8 +400,10 @@ def main()->int:
                 else:
                     label=cell['filter_label']
                     progress.phase('oracle')
-                    if label not in truths:truths[label]=[expected_prepared(prepared,query,'alpha') for query in qbase]
-                    eligible_ids={record['id'] for record in records if all(record['metadata'].get(key)==value for key,value in cell['filter'].items())}
+                    if truths is None:
+                        filters = {measured['filter_label']: measured['filter'] for _, measured in pending}
+                        truths, eligible_by_filter = group_reference(prepared, vectors, filters, config['k'])
+                    eligible_ids = eligible_by_filter[label]
                     query_path=folder/'active-queries.jsonl';query_path.write_bytes(query_raw)
                     command=[str(executable('fqbench',ROOT)),'--index',str(index_path),'--tenant','alpha','--queries',str(query_path),'--warmup',str(config['warmup']),'--repetitions',str(config['repetitions']),'--concurrency',str(config['concurrency'])]
                     progress.phase('native_measurement')

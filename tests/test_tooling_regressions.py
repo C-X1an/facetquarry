@@ -566,6 +566,20 @@ class ReleaseEvidence(unittest.TestCase):
 
 
 class BenchmarkResume(unittest.TestCase):
+    def test_group_reference_preserves_independent_truth_and_eligible_filters(self):
+        filters = {'all': {}, 'small': {'p001': 'yes'}, 'two': {'p20': 'yes', 'parity': '0'},
+                   'empty': {'parity': 'absent'}}
+        raw, vectors = benchmark.workload(42, 5, 'ties', 'negative', 131, 5)
+        foreign = dict(raw[0], tenant='beta', vector=vectors[0])
+        prepared = oracle.prepare_records([foreign, *reversed(raw)])
+        expected = {label: [oracle.expected_prepared(prepared, {'vector': v, 'filter': filt, 'k': 10}, 'alpha')
+                            for v in vectors] for label, filt in filters.items()}
+        truth, eligible = benchmark.group_reference(prepared, vectors, filters, 10)
+        self.assertEqual(truth, expected)
+        self.assertEqual(eligible['all'], {row['id'] for row in raw})
+        self.assertEqual(eligible['small'], {row['id'] for row in raw if row['metadata']['p001'] == 'yes'})
+        self.assertEqual(eligible['empty'], set())
+
     def test_limit_keeps_later_persisted_failure(self):
         config={'n':[2],'dimension':1,'distributions':['ties'],'correlations':['independent'],
             'seeds':[11,23],'selectivities':[1.0],'two_facet':False,'ef':[10],
