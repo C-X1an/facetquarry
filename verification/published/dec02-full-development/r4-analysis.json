@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "evidence_type": "benchmark_reanalysis",
+  "source": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "created_at": "2026-12-02T08:21:48.774538+00:00",
+  "profile": "full",
+  "concurrency": 4,
+  "qualification": "RECORDED_RESULTS_REANALYSIS_NOT_REFERENCE_HOST_APPROVAL",
+  "response_contract_version": 1,
+  "analysis_script_sha256": "ab4a049210198a5482961135f371c9c8b0879bcb4f02652df678726188b5c092",
+  "input_coverage_sha256": "153b510a771a2966d05f2a1087d53a823252815020d98dc923c2acec831bd97d",
+  "locked_grid_sha256": "37d376ffa53b54fd37849b0fb682a76b944cea029185a0da4771dc1d20420992",
+  "expected_cells": 5400,
+  "present_cells": 5400,
+  "missing_cells": [],
+  "unexpected_cells": [],
+  "analysis_failed_cells": [],
+  "baseline_errors": [],
+  "sample_count": 5400000,
+  "successful_samples": 5400000,
+  "error_calls": 0,
+  "zero_duration_count": 0,
+  "five_seed_groups": 1080,
+  "complete_five_seed_groups": 1080,
+  "target_cells": 45,
+  "target_pass_cells": 45,
+  "target_outcome": "PASS",
+  "target_status_counts": {
+    "PASS": 45
+  },
+  "paired_comparison_groups": 972,
+  "status": "PASS",
+  "method": {
+    "quantiles": "nearest rank ceil(q*N); per full cell ranks500/950/990 of1000timings",
+    "ci": "95% percentile bootstrap interval for mean of five per-seed statistic summaries; nearest-rank bootstrap endpoints",
+    "resampling_unit": "workload/build seed (joint corpus, queries and graph)",
+    "bootstrap_replicates": 2000,
+    "bootstrap_seed": 20261023,
+    "ordering": "one shuffled cell order per group; five contiguous repetitions inside each cell",
+    "throughput": "successful queries / actual dispatch-to-completion interval including queue and streaming JSON backpressure"
+  },
+  "limitations": [
+    "Five seeds provide weak uncertainty estimates; repeated timings are not independent datasets.",
+    "Shared-host drift, power state and competing workload not controlled; no dedicated reference-host approval.",
+    "This reanalysis derives its baseline from retained exact responses. The separately recorded exact-oracle test checks the engine against an independent exhaustive calculation.",
+    "Invalid/foreign ID checks use frozen synthetic rNNNNNN IDs/range; collector filter violations remain separately reported.",
+    "Build metrics are one shared build per workload group, repeated in cell summaries; do not sum them across cells.",
+    "Methods pair within workload/build seed by frozen collector construction, shared corpus SHA and generation; query JSON hashes include method/ef and cannot directly establish vector identity. Never pair query indices across correlation conditions."
+  ]
+}

@@ -897,6 +897,23 @@
     "verification/published/dec02-repaired-pinned/toolchain.json",
     "verification/published/dec02-repaired-pinned/unit-receipt.json",
     "verification/published/dec02-repaired-pinned/unit-stdout.txt.gz",
-    "verification/published/dec02-repaired-pinned/unit.json"
+    "verification/published/dec02-repaired-pinned/unit.json",
+    "verification/published/dec02-full-development/README.md",
+    "verification/published/dec02-full-development/r1-analysis.json",
+    "verification/published/dec02-full-development/r1-five-seed-intervals.json.gz",
+    "verification/published/dec02-full-development/r1-paired-method-effects.json.gz",
+    "verification/published/dec02-full-development/r1-per-seed-cells.csv.gz",
+    "verification/published/dec02-full-development/r1-reference-target-cells.csv.gz",
+    "verification/published/dec02-full-development/r16-analysis.json",
+    "verification/published/dec02-full-development/r16-five-seed-intervals.json.gz",
+    "verification/published/dec02-full-development/r16-paired-method-effects.json.gz",
+    "verification/published/dec02-full-development/r16-per-seed-cells.csv.gz",
+    "verification/published/dec02-full-development/r16-reference-target-cells.csv.gz",
+    "verification/published/dec02-full-development/r4-analysis.json",
+    "verification/published/dec02-full-development/r4-five-seed-intervals.json.gz",
+    "verification/published/dec02-full-development/r4-paired-method-effects.json.gz",
+    "verification/published/dec02-full-development/r4-per-seed-cells.csv.gz",
+    "verification/published/dec02-full-development/r4-reference-target-cells.csv.gz",
+    "verification/published/dec02-full-development/summary.json"
   ]
 }
