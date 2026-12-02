@@ -701,7 +701,9 @@ class ResourceInventory(unittest.TestCase):
                                     check=True, capture_output=True, timeout=10)
             facts = json.loads(result.stdout)
             self.assertEqual(facts['external_allocation_sha256'], hashlib.sha256(raw).hexdigest())
-            self.assertEqual(facts['total_attributable_bytes'], len(b'cached'))
+            metadata = allocation.lstat()
+            allocated = max(metadata.st_size, getattr(metadata, 'st_blocks', 0) * 512)
+            self.assertEqual(facts['total_attributable_bytes'], allocated)
 
     def test_prepared_oracle_preserves_float32_order_and_distances(self):
         rng=random.Random(71)
