@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "evidence_type": "race_tests",
+  "source": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "status": "PASS",
+  "commit": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "receipt": {
+    "path": "verification/published/dec02-repaired-pinned/race-receipt.json",
+    "sha256": "2d23c0a02323053c3fe65535f304c93248835c59a59cef6346b634cd9348fb8b"
+  },
+  "stdout": {
+    "path": "verification/published/dec02-repaired-pinned/race-stdout.txt.gz",
+    "sha256": "98cf4230682366952848872fb31aa40c7d0028c89a660e30f87d1baecdda3266",
+    "encoding": "gzip",
+    "decoded_sha256": "f68da362f7c7eebb64a954bd1bb6f7b0575b6b69d86e4ddc7b8a3b4b7d30012a"
+  },
+  "stderr": {
+    "path": "verification/published/dec02-repaired-pinned/empty.txt",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

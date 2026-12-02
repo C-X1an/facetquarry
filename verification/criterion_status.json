@@ -2,103 +2,213 @@
   "schema_version": 1,
   "source": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
   "assessment": "EXPERIMENTAL_NOT_RELEASE_QUALIFIED",
-  "supported_toolchain": false,
-  "independent_review_complete": false,
+  "supported_toolchain": true,
+  "independent_review_complete": true,
   "full_benchmark_complete": false,
   "owner_walkthrough_complete": false,
-  "public_export_audited": false,
-  "fresh_checkout_complete": false,
+  "public_export_audited": true,
+  "fresh_checkout_complete": true,
   "resource_inventory_complete": false,
   "criteria": [
     {
       "id": "AC-001",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "The full pinned Linux Go unit command passed with the prescribed cases present.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/unit.json",
+          "sha256": "10deefd72759d62cb15b0f59b962b17c184c130c1637245d0057326aa8d2920e",
+          "kind": "go_tests"
+        }
+      ]
     },
     {
       "id": "AC-002",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "The actual pinned CLI matched the independent exact oracle for all 1,000 retained seeds.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/oracle.json",
+          "sha256": "78b2ccfd52bd7e6276d426d6477f0b6ac5970899a188ba59a33c669eeb3337c9",
+          "kind": "oracle_summary"
+        }
+      ]
     },
     {
       "id": "AC-003",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "The full pinned Linux Go unit command passed with the prescribed cases present.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/unit.json",
+          "sha256": "10deefd72759d62cb15b0f59b962b17c184c130c1637245d0057326aa8d2920e",
+          "kind": "go_tests"
+        }
+      ]
     },
     {
       "id": "AC-004",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "The full pinned Linux Go unit command passed with the prescribed cases present.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/unit.json",
+          "sha256": "10deefd72759d62cb15b0f59b962b17c184c130c1637245d0057326aa8d2920e",
+          "kind": "go_tests"
+        }
+      ]
     },
     {
       "id": "AC-005",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "Relevant pinned checks and all four recorded mutation controls passed.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/race.json",
+          "sha256": "338659b9f59cf6505bba319ebca2ca2c9ff5048e699e3799b597345d0f9f64f8",
+          "kind": "race_tests"
+        },
+        {
+          "path": "verification/published/dec02-repaired-pinned/cli.json",
+          "sha256": "de0da404d0aeb95958ebd2dab8379cc2a4e4a8be6f2aa3b2edeaf7c96d9324ab",
+          "kind": "cli_tests"
+        },
+        {
+          "path": "verification/published/dec02-repaired-pinned/mutation.json",
+          "sha256": "b6e5e3eaee93c1ffeaa1930db48f1aebaed00ea0b4a11d76be5bd69cf7a3d6fd",
+          "kind": "mutation_summary"
+        }
+      ]
     },
     {
       "id": "AC-006",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "The full pinned Linux Go unit command passed with the prescribed cases present.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/unit.json",
+          "sha256": "10deefd72759d62cb15b0f59b962b17c184c130c1637245d0057326aa8d2920e",
+          "kind": "go_tests"
+        }
+      ]
     },
     {
       "id": "AC-007",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "Relevant pinned checks and all four recorded mutation controls passed.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/unit.json",
+          "sha256": "10deefd72759d62cb15b0f59b962b17c184c130c1637245d0057326aa8d2920e",
+          "kind": "go_tests"
+        },
+        {
+          "path": "verification/published/dec02-repaired-pinned/mutation.json",
+          "sha256": "b6e5e3eaee93c1ffeaa1930db48f1aebaed00ea0b4a11d76be5bd69cf7a3d6fd",
+          "kind": "mutation_summary"
+        }
+      ]
     },
     {
       "id": "AC-008",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "The full pinned Linux Go race command passed, including the prescribed concurrent loaded-reader cases.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/race.json",
+          "sha256": "338659b9f59cf6505bba319ebca2ca2c9ff5048e699e3799b597345d0f9f64f8",
+          "kind": "race_tests"
+        }
+      ]
     },
     {
       "id": "AC-009",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "The full pinned Linux Go unit command passed with the prescribed cases present.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/unit.json",
+          "sha256": "10deefd72759d62cb15b0f59b962b17c184c130c1637245d0057326aa8d2920e",
+          "kind": "go_tests"
+        }
+      ]
     },
     {
       "id": "AC-010",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "The full pinned Linux Go unit command passed with the prescribed cases present.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/unit.json",
+          "sha256": "10deefd72759d62cb15b0f59b962b17c184c130c1637245d0057326aa8d2920e",
+          "kind": "go_tests"
+        }
+      ]
     },
     {
       "id": "AC-011",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "The full pinned Linux Go unit command passed with the prescribed cases present.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/unit.json",
+          "sha256": "10deefd72759d62cb15b0f59b962b17c184c130c1637245d0057326aa8d2920e",
+          "kind": "go_tests"
+        }
+      ]
     },
     {
       "id": "AC-012",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "The actual Linux CLI integration command passed lifecycle and host-scope checks.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/cli.json",
+          "sha256": "de0da404d0aeb95958ebd2dab8379cc2a4e4a8be6f2aa3b2edeaf7c96d9324ab",
+          "kind": "cli_tests"
+        }
+      ]
     },
     {
       "id": "AC-013",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "BLOCKED",
+      "qualification": "Six real offline executions passed. Direct inspector browser access is blocked by browser policy.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/offline-demo.json",
+          "sha256": "a7543e1ecaf8e90aa086b2d018719fe3a20e3ecf36d1145f1390c7558819fe61",
+          "kind": "offline_demo"
+        }
+      ]
     },
     {
       "id": "AC-014",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "Relevant pinned checks and all four recorded mutation controls passed.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/mutation.json",
+          "sha256": "b6e5e3eaee93c1ffeaa1930db48f1aebaed00ea0b4a11d76be5bd69cf7a3d6fd",
+          "kind": "mutation_summary"
+        }
+      ]
     },
     {
       "id": "AC-015",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "Both required 30-second pinned fuzz targets passed with retained campaign corpora.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/FuzzQuery.json",
+          "sha256": "355faa0a326c2a908690375cce496efddc3c4a2f661b18cb579c28fa43a48e66",
+          "kind": "fuzz_campaign"
+        },
+        {
+          "path": "verification/published/dec02-repaired-pinned/FuzzSnapshot.json",
+          "sha256": "96663e2ee5f4cbfe8a9fd9a22de9e93dbf497b9b38dca367d4d5adcd6a608703",
+          "kind": "fuzz_campaign"
+        }
+      ]
     },
     {
       "id": "AC-016",
@@ -114,15 +224,27 @@
     },
     {
       "id": "AC-018",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "Exact source tree, reachable history, license bytes and Gitleaks passed.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-cancellation/public-export.json",
+          "sha256": "240f9a8c7eab2405a945b13df01a4f8944bd17f1ec329fca9e3f0bb1c003116e",
+          "kind": "export_audit"
+        }
+      ]
     },
     {
       "id": "AC-019",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "Fresh committed offline Linux checkout passed the pinned clean suite.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-cancellation/fresh-checkout.json",
+          "sha256": "f192daeab02d279bc93b736664f21f58d755d6b5288f939518086450121ad63e",
+          "kind": "fresh_checkout"
+        }
+      ]
     },
     {
       "id": "AC-020",
@@ -132,28 +254,75 @@
     },
     {
       "id": "AC-021",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "A read-only independent reviewer found and verified the CLI cancellation repair.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-cancellation/independent-review.json",
+          "sha256": "ee19a4b7d7913d68ec343d1a6266eec07889e56ee5f35d0f33986583507ab0d6",
+          "kind": "review"
+        }
+      ]
     },
     {
       "id": "AC-022",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
+      "status": "BLOCKED",
+      "qualification": "The owner walkthrough was declined and requires the owner.",
       "receipts": []
     },
     {
       "id": "AC-023",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "Six actual CLI outcomes produced a script-free inspector in a loopback-only environment.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-repaired-pinned/offline-demo.json",
+          "sha256": "a7543e1ecaf8e90aa086b2d018719fe3a20e3ecf36d1145f1390c7558819fe61",
+          "kind": "offline_demo"
+        }
+      ]
     },
     {
       "id": "AC-024",
-      "status": "NOT RUN",
-      "qualification": "Exact evidence for the cancellation repair is pending.",
-      "receipts": []
+      "status": "PASS",
+      "qualification": "Both intentional lock defects failed and were restored byte for byte.",
+      "receipts": [
+        {
+          "path": "verification/published/dec02-cancellation/locked-integrity.json",
+          "sha256": "4076757e0ceba34541c5ba6f492442f7103f63ad415bae879c2a209dcaf8aecb",
+          "kind": "integrity_controls"
+        }
+      ]
     }
   ],
-  "gate_evidence": {}
+  "gate_evidence": {
+    "supported_toolchain": [
+      {
+        "path": "verification/published/dec02-repaired-pinned/toolchain.json",
+        "sha256": "1a7f2ebc6bceb1d817cd9bd2526281765d9c96e5e10fb0118239665982af97cb",
+        "kind": "toolchain"
+      }
+    ],
+    "public_export_audited": [
+      {
+        "path": "verification/published/dec02-cancellation/public-export.json",
+        "sha256": "240f9a8c7eab2405a945b13df01a4f8944bd17f1ec329fca9e3f0bb1c003116e",
+        "kind": "export_audit"
+      }
+    ],
+    "fresh_checkout_complete": [
+      {
+        "path": "verification/published/dec02-cancellation/fresh-checkout.json",
+        "sha256": "f192daeab02d279bc93b736664f21f58d755d6b5288f939518086450121ad63e",
+        "kind": "fresh_checkout"
+      }
+    ],
+    "independent_review_complete": [
+      {
+        "path": "verification/published/dec02-cancellation/independent-review.json",
+        "sha256": "ee19a4b7d7913d68ec343d1a6266eec07889e56ee5f35d0f33986583507ab0d6",
+        "kind": "review"
+      }
+    ]
+  }
 }

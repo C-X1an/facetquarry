@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "evidence_type": "oracle_summary",
+  "source": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "status": "PASS",
+  "commit": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "seed_count": 1000,
+  "receipt": {
+    "path": "verification/published/dec02-repaired-pinned/oracle-receipt.json",
+    "sha256": "50dc14c58626d94abfec1aea3408a95f017a8b09c6c24369b7c27bd7f29042d6"
+  },
+  "stdout": {
+    "path": "verification/published/dec02-repaired-pinned/oracle-stdout.txt",
+    "sha256": "c1be2797f5e54cc0b7bde5274eee7dd8b41af083ff95ea075a0255e6cbdc8b09"
+  },
+  "stderr": {
+    "path": "verification/published/dec02-repaired-pinned/empty.txt",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "raw_comparisons": {
+    "path": "verification/published/dec02-repaired-pinned/oracle-cases.jsonl.gz",
+    "sha256": "563cb93c1d54c22baea1b2e29e7e36daa32b4b31400d41d49481ad3099297e01",
+    "encoding": "gzip",
+    "decoded_sha256": "126d81bfb39031fdd637ffa915fa8836d8ebab1f2ec6d61c5cd5b9f10b15fa8e"
+  }
+}

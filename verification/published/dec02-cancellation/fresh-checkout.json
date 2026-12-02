@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "evidence_type": "fresh_checkout",
+  "source": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "commit": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "status": "PASS",
+  "exit_code": 0,
+  "clean_checkout": true,
+  "supported_toolchain": true,
+  "checkout": {
+    "receipt": {
+      "path": "verification/published/dec02-cancellation/clean-suite-receipt.json",
+      "sha256": "8fb98570eea75384c57bc6718c0cb86990ca8357c473066d083ba43e7a9a863c"
+    },
+    "stdout": {
+      "path": "verification/published/dec02-cancellation/clean-suite-stdout.txt",
+      "sha256": "ac9817350ad03362c108ec1e6ad161ead22dfe6d1c7b3a5961d5dac9431d2dce"
+    },
+    "stderr": {
+      "path": "verification/published/dec02-cancellation/clean-suite-stderr.txt.gz",
+      "sha256": "d87f22807234d4d79bc87b80a53a3d60309df32722dcb251108b8297892c1346",
+      "encoding": "gzip",
+      "decoded_sha256": "2988e0a79a18f7ed83f85a6d24e564ccbb2f484c12349c6ff67218b72f7f788d"
+    },
+    "wrapper_stderr": {
+      "path": "verification/published/dec02-cancellation/clean-wrapper-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "make_integrity": {
+    "receipt": {
+      "path": "verification/published/dec02-cancellation/make-integrity-receipt.json",
+      "sha256": "738fb3653e5b013fe929377d67dfbd46b93cb767dc8e1a4e1c84ddab754d0b40"
+    },
+    "stdout": {
+      "path": "verification/published/dec02-cancellation/make-integrity-stdout.txt",
+      "sha256": "d21dc7ed4ea74582a76c0c4df1e7a23c72f0ca00e4fb71ebadedb02047199863"
+    },
+    "stderr": {
+      "path": "verification/published/dec02-cancellation/make-integrity-stderr.txt",
+      "sha256": "96d7dec1a26cfa977337c1dde78d2e0cd157880da79a1ee321efb0b726f32f90"
+    }
+  },
+  "receipt": {
+    "path": "verification/published/dec02-cancellation/clean-driver-receipt.json",
+    "sha256": "363643ba889413c8428e594b1b1ce4a2bed4229bdfe636c8d85f2eb5da4f0869"
+  },
+  "stdout": {
+    "path": "verification/published/dec02-cancellation/clean-driver-stdout.txt",
+    "sha256": "a982fd037da3788809534128f5934795860b6daaa92480584a66b99582138592"
+  },
+  "stderr": {
+    "path": "verification/published/dec02-cancellation/clean-driver-stderr.txt",
+    "sha256": "3a61455dccc4e80d1714f067170e3306fdb37062b28a4560267a7610f5e3a368"
+  }
+}

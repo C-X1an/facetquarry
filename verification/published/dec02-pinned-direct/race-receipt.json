@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "evidence_type": "command",
+  "run_id": "20261202T024807Z-4e4b1045c2",
+  "category": "reference-go-race",
+  "requirements": [
+    "AC-005",
+    "AC-008"
+  ],
+  "commit_before": "e34b997ad0ac98bbb44b59123caa7040ad6f885a",
+  "git_status_before": "",
+  "commit": "e34b997ad0ac98bbb44b59123caa7040ad6f885a",
+  "git_status": "",
+  "source_before": "af967dc3c4c9eaa24bc77cbccd4e38e663f7a5fd42bdbbf4df8d3df440facfe9",
+  "source_after": "af967dc3c4c9eaa24bc77cbccd4e38e663f7a5fd42bdbbf4df8d3df440facfe9",
+  "command": [
+    "go",
+    "test",
+    "-race",
+    "-json",
+    "-count=1",
+    "./..."
+  ],
+  "cwd": "/public",
+  "environment": {
+    "system": "Linux",
+    "machine": "x86_64",
+    "versions": {
+      "go": "go version go1.27.3 linux/amd64",
+      "python": "Python 3.14.4",
+      "git": "git version 2.53.0"
+    },
+    "go_executable": {
+      "path": "/go/bin/go",
+      "selected_path": "/go/bin/go",
+      "sha256": "5f5eb6d0b2fb6aa0bb5d5f8c5f1c944e0de955c925f0111af92a9d8f79680b5b"
+    }
+  },
+  "started_at": "2026-12-02T02:48:07.455493+00:00",
+  "ended_at": "2026-12-02T02:49:53.711382+00:00",
+  "duration_seconds": 106.22045003299718,
+  "exit_code": 0,
+  "stdout": ".local/evidence/20261202T024807Z-4e4b1045c2/stdout.txt",
+  "stderr": ".local/evidence/20261202T024807Z-4e4b1045c2/stderr.txt",
+  "stdout_sha256": "d06c6f9febfddeca75f35f5738e69edb960e8fa85c659caa463474cf8635d574",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "status": "PASS",
+  "termination_reason": null,
+  "scope": "command only; not whole-product release approval",
+  "go_executable_after": {
+    "path": "/go/bin/go",
+    "selected_path": "/go/bin/go",
+    "sha256": "5f5eb6d0b2fb6aa0bb5d5f8c5f1c944e0de955c925f0111af92a9d8f79680b5b"
+  },
+  "invoked_executable": "/go/bin/go"
+}

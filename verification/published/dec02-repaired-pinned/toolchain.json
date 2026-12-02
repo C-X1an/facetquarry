@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "evidence_type": "toolchain",
+  "source": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "status": "PASS",
+  "commit": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "go": "go1.27.3",
+  "platform": "linux/amd64",
+  "runtime_verified": true,
+  "packages": {
+    "receipt": {
+      "path": "verification/published/dec02-repaired-pinned/unit-receipt.json",
+      "sha256": "5d954af5a43cdba80d3929e9e96e04cd3207ace3e17321e2d7621ba82ce40181"
+    },
+    "stdout": {
+      "path": "verification/published/dec02-repaired-pinned/unit-stdout.txt.gz",
+      "sha256": "ac4f549b9190cce937548d3696e339044c99304363c0cd5fcc6228755237db83",
+      "encoding": "gzip",
+      "decoded_sha256": "8a7fd28bef49b277b36939d7580017a6892e9980dba32773124550ed8cfa4407"
+    },
+    "stderr": {
+      "path": "verification/published/dec02-repaired-pinned/empty.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "driver": {
+    "receipt": {
+      "path": "verification/published/dec02-repaired-pinned/driver-receipt.json",
+      "sha256": "20990a203469b6740b8650c0666be224ed4579d715cc2a3952ecb7ec197b2c30"
+    },
+    "stdout": {
+      "path": "verification/published/dec02-repaired-pinned/driver-stdout.txt",
+      "sha256": "5707bf75dd54b4fdd5ac209444d48c9c4179ebf8510f80e2f7293dfbedc1012b"
+    },
+    "stderr": {
+      "path": "verification/published/dec02-repaired-pinned/empty.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "settings": {
+    "receipt": {
+      "path": "verification/published/dec02-repaired-pinned/settings-receipt.json",
+      "sha256": "fc17b84edb2dceb8c0496950f15b38bcb0781aa9f0ebd0d1892b66922b20f3e4"
+    },
+    "stdout": {
+      "path": "verification/published/dec02-repaired-pinned/settings-stdout.txt",
+      "sha256": "7a4070cff068f43ec5f3e65994b56e6850c4e8e5eb794e462fb23ea50b9ed09a"
+    },
+    "stderr": {
+      "path": "verification/published/dec02-repaired-pinned/empty.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "compiler": {
+    "receipt": {
+      "path": "verification/published/dec02-repaired-pinned/compiler-receipt.json",
+      "sha256": "b1a9e824cb862dbe07fa6ff1cd0dce2bc5170b9a89b4ea254769a1e004373ad8"
+    },
+    "stdout": {
+      "path": "verification/published/dec02-repaired-pinned/compiler-stdout.txt",
+      "sha256": "74a42e9cbbee6cca9ab35d3c31b08da8938bd732127df8d0ca6ce37d10b31bcc"
+    },
+    "stderr": {
+      "path": "verification/published/dec02-repaired-pinned/empty.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}

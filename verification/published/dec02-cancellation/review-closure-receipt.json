@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "evidence_type": "command",
+  "run_id": "20261202T030545Z-0dc96de1bc",
+  "category": "dec02-current-independent-readonly-closure",
+  "requirements": [
+    "AC-021"
+  ],
+  "commit_before": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "git_status_before": "",
+  "commit": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "git_status": "",
+  "source_before": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "source_after": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "command": [
+    "codex",
+    "-a",
+    "never",
+    "exec",
+    "--ignore-user-config",
+    "--ephemeral",
+    "--sandbox",
+    "read-only",
+    "--disable",
+    "shell_tool",
+    "--disable",
+    "multi_agent",
+    "--model",
+    "gpt-6.1-sol",
+    "--json",
+    "-"
+  ],
+  "environment": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "versions": {
+      "go": "go version go1.27.4 windows/amd64",
+      "python": "Python 3.13.14",
+      "git": "git version 2.52.0.windows.1"
+    }
+  },
+  "started_at": "2026-12-02T03:05:45.262055+00:00",
+  "ended_at": "2026-12-02T03:06:07.656313+00:00",
+  "duration_seconds": 21.993398499907926,
+  "exit_code": 0,
+  "stdout_sha256": "13ce21f726a82bca0a19d9cdc226097738d1fb1dbef2508fa0d076cf5b3c180f",
+  "stderr_sha256": "c6b66e22804b275ec2b776942acf330680d316e2f79e91360631cd48377cea02",
+  "status": "PASS",
+  "termination_reason": null,
+  "original_receipt_sha256": "d932c180ce01a0cf698ac5d773502bb5fc6e588390417794667b9f4f48800f5d",
+  "curation": "Local working-directory paths omitted. All retained input and output digests unchanged.",
+  "retained_stdin": {
+    "sha256": "742532eafa825e72634f1671cc6bc0b50d5ec15b08d0060112c521132868f2cf",
+    "bytes": 400701
+  }
+}

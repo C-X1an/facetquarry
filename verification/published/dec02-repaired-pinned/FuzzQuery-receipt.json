@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "evidence_type": "command",
+  "run_id": "20261202T030341Z-994ee5093d",
+  "category": "reference-fuzz-FuzzQuery",
+  "requirements": [
+    "AC-015"
+  ],
+  "commit_before": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "git_status_before": "",
+  "commit": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "git_status": "",
+  "source_before": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "source_after": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "command": [
+    "go",
+    "test",
+    "./internal/engine",
+    "-run",
+    "^$",
+    "-fuzz",
+    "^FuzzQuery$",
+    "-fuzztime",
+    "30s",
+    "-parallel",
+    "2"
+  ],
+  "cwd": "/public",
+  "environment": {
+    "system": "Linux",
+    "machine": "x86_64",
+    "versions": {
+      "go": "go version go1.27.3 linux/amd64",
+      "python": "Python 3.14.4",
+      "git": "git version 2.53.0"
+    },
+    "go_executable": {
+      "path": "/go/bin/go",
+      "selected_path": "/go/bin/go",
+      "sha256": "5f5eb6d0b2fb6aa0bb5d5f8c5f1c944e0de955c925f0111af92a9d8f79680b5b"
+    }
+  },
+  "started_at": "2026-12-02T03:03:41.889757+00:00",
+  "ended_at": "2026-12-02T03:04:23.019966+00:00",
+  "duration_seconds": 41.09477531601442,
+  "exit_code": 0,
+  "stdout": ".local/evidence/20261202T030341Z-994ee5093d/stdout.txt",
+  "stderr": ".local/evidence/20261202T030341Z-994ee5093d/stderr.txt",
+  "stdout_sha256": "d18b88f22639c66db7969ae1649bc6124e9c99ab588920bda31425a0ac343cdc",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "status": "PASS",
+  "termination_reason": null,
+  "scope": "command only; not whole-product release approval",
+  "go_executable_after": {
+    "path": "/go/bin/go",
+    "selected_path": "/go/bin/go",
+    "sha256": "5f5eb6d0b2fb6aa0bb5d5f8c5f1c944e0de955c925f0111af92a9d8f79680b5b"
+  },
+  "invoked_executable": "/go/bin/go"
+}

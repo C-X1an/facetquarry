@@ -1,0 +1,13 @@
+{
+	"GOARCH": "amd64",
+	"GOFLAGS": "",
+	"GOHOSTARCH": "amd64",
+	"GOHOSTOS": "linux",
+	"GOMOD": "/public/go.mod",
+	"GOOS": "linux",
+	"GOROOT": "/go",
+	"GOTOOLCHAIN": "local",
+	"GOTOOLDIR": "/go/pkg/tool/linux_amd64",
+	"GOVERSION": "go1.27.3",
+	"GOWORK": ""
+}

@@ -1,0 +1,12 @@
+{
+  "source": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "network_interfaces": [
+    "lo"
+  ],
+  "undeclared_dependencies": [],
+  "declared_dependencies": [
+    "Python standard library",
+    "FacetQuarry executable"
+  ],
+  "basis": "Loopback-only namespace, isolated fresh checkout, actual demo invocation, inspected demo imports and inspection of report references."
+}

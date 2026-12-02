@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "evidence_type": "command",
+  "run_id": "20261202T030057Z-8d36dbb263",
+  "category": "dec02-cancellation-committed-gitleaks",
+  "requirements": [
+    "AC-018"
+  ],
+  "commit_before": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "git_status_before": "",
+  "commit": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "git_status": "",
+  "source_before": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "source_after": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "command": [
+    "python3",
+    "-B",
+    "scripts/public_audit.py",
+    "--scan"
+  ],
+  "environment": {
+    "system": "Windows",
+    "machine": "AMD64",
+    "versions": {
+      "go": "go version go1.27.4 windows/amd64",
+      "python": "Python 3.13.14",
+      "git": "git version 2.52.0.windows.1"
+    }
+  },
+  "started_at": "2026-12-02T03:00:57.732921+00:00",
+  "ended_at": "2026-12-02T03:01:02.166639+00:00",
+  "duration_seconds": 3.9071990000084043,
+  "exit_code": 0,
+  "stdout_sha256": "f934c2d4cecf8b07f9c8825570a5ac805a7725f5169d35c8a94ab9ea8368ed1a",
+  "stderr_sha256": "58aefa3756dbce42a19c1569352233ec47c6e83282e046c53b52756007bab98c",
+  "status": "PASS",
+  "termination_reason": null,
+  "original_receipt_sha256": "f0bb06d20aaa47a2f32fbfca60fb867778113265add5554ded91e9e776f66301",
+  "curation": "Local working-directory paths omitted. All retained input and output digests unchanged."
+}

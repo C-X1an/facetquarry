@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "evidence_type": "export_audit",
+  "source": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "commit": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "status": "PASS",
+  "findings": [],
+  "tree": "8ad965fa7ef5c7e45eb943dc564ea6ec9345c79a",
+  "current_tree_files": 798,
+  "allowlist_audited": true,
+  "history_audited": true,
+  "tree_audit": {
+    "receipt": {
+      "path": "verification/published/dec02-cancellation/tree-audit-receipt.json",
+      "sha256": "625f12ec9f2fcaa141c82f995a16dd030ae149e539f89adc9f0ac67d3448490c"
+    },
+    "stdout": {
+      "path": "verification/published/dec02-cancellation/tree-audit-stdout.txt.gz",
+      "sha256": "4fab72f545dbfa0dceb02df7b4f63eb2628cdd7623a681082c79e3905db8c1fe",
+      "encoding": "gzip",
+      "decoded_sha256": "1b6bee5dcc513ecb359927fb613afaf9c981b4b1efe786a91e0e3a0a292bf068"
+    },
+    "stderr": {
+      "path": "verification/published/dec02-cancellation/tree-audit-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "secret_scan": {
+    "receipt": {
+      "path": "verification/published/dec02-cancellation/gitleaks-receipt.json",
+      "sha256": "6807ecd7ffa0abc72ff35decaf2ec88ef80b33365a8023e49062d035d238698f"
+    },
+    "stdout": {
+      "path": "verification/published/dec02-cancellation/gitleaks-stdout.txt",
+      "sha256": "f934c2d4cecf8b07f9c8825570a5ac805a7725f5169d35c8a94ab9ea8368ed1a"
+    },
+    "stderr": {
+      "path": "verification/published/dec02-cancellation/gitleaks-stderr.txt",
+      "sha256": "58aefa3756dbce42a19c1569352233ec47c6e83282e046c53b52756007bab98c"
+    }
+  },
+  "reviewed_allowlist": {
+    "path": "verification/published/dec02-cancellation/allowlist.json.gz",
+    "sha256": "975609c59f068d7aed5dc2582a86bfad09e716d54bf5c91257c6fb9af95afcfb",
+    "encoding": "gzip",
+    "decoded_sha256": "580c1268b4baa2fb9560925cc04766604cddb621026bb6f567190baf51f0df9e"
+  }
+}

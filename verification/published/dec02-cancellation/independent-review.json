@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "evidence_type": "review",
+  "source": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "commit": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "status": "PASS",
+  "reviewer": "gpt-6.1-sol",
+  "initially_read_only": true,
+  "independent": true,
+  "unresolved_critical_high": [],
+  "fixes_verified": true,
+  "baseline_source": "af967dc3c4c9eaa24bc77cbccd4e38e663f7a5fd42bdbbf4df8d3df440facfe9",
+  "initial": {
+    "receipt": {
+      "path": "verification/published/dec02-cancellation/review-initial-receipt.json",
+      "sha256": "dfd6224d258c5a1a69debe99eaa36bab654d6af56425c0dba38366149aeacd4e"
+    },
+    "stdout": {
+      "path": "verification/published/dec02-cancellation/review-initial-stdout.txt",
+      "sha256": "c2539e2d194215c19d2624b7d30679e2ea86dc8a4b4a0b0f4df8a01eb5170b19"
+    },
+    "stderr": {
+      "path": "verification/published/dec02-cancellation/review-initial-stderr.txt",
+      "sha256": "736f3b5be69c4354270f5691ea8456be29aae3f56197b15b685b306fdac252a1"
+    },
+    "stdin": {
+      "path": "verification/published/dec02-cancellation/review-initial-stdin.txt.gz",
+      "sha256": "e6e8c24c1f2a78da3547d5e259f671d621e99a4dd66a1c340b9da71753278ebd",
+      "encoding": "gzip",
+      "decoded_sha256": "c99f9db496e388f6dc309d0286253192b90ebd0012c93534bfba86ed7610b665"
+    }
+  },
+  "closure": {
+    "receipt": {
+      "path": "verification/published/dec02-cancellation/review-closure-receipt.json",
+      "sha256": "baa6651b5d43780aecc5fc62e9c6e364bc8b6ddc9969b76162031968df49155a"
+    },
+    "stdout": {
+      "path": "verification/published/dec02-cancellation/review-closure-stdout.txt",
+      "sha256": "13ce21f726a82bca0a19d9cdc226097738d1fb1dbef2508fa0d076cf5b3c180f"
+    },
+    "stderr": {
+      "path": "verification/published/dec02-cancellation/review-closure-stderr.txt",
+      "sha256": "c6b66e22804b275ec2b776942acf330680d316e2f79e91360631cd48377cea02"
+    },
+    "stdin": {
+      "path": "verification/published/dec02-cancellation/review-closure-stdin.txt.gz",
+      "sha256": "bc22b6815e13474a579eab34ffc8f10734918d97ab17085972a409b336f27de6",
+      "encoding": "gzip",
+      "decoded_sha256": "742532eafa825e72634f1671cc6bc0b50d5ec15b08d0060112c521132868f2cf"
+    }
+  },
+  "reruns": {
+    "F-001": [
+      {
+        "receipt": {
+          "path": "verification/published/dec02-repaired-pinned/unit-receipt.json",
+          "sha256": "5d954af5a43cdba80d3929e9e96e04cd3207ace3e17321e2d7621ba82ce40181"
+        },
+        "stdout": {
+          "path": "verification/published/dec02-repaired-pinned/unit-stdout.txt.gz",
+          "sha256": "ac4f549b9190cce937548d3696e339044c99304363c0cd5fcc6228755237db83",
+          "encoding": "gzip",
+          "decoded_sha256": "8a7fd28bef49b277b36939d7580017a6892e9980dba32773124550ed8cfa4407"
+        },
+        "stderr": {
+          "path": "verification/published/dec02-repaired-pinned/empty.txt",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      {
+        "receipt": {
+          "path": "verification/published/dec02-repaired-pinned/cli-receipt.json",
+          "sha256": "348a35d349bd48ddd4a4b9614aae9013bf05dd38c0d0a88620072e59a13cce39"
+        },
+        "stdout": {
+          "path": "verification/published/dec02-repaired-pinned/empty.txt",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        "stderr": {
+          "path": "verification/published/dec02-repaired-pinned/cli-stderr.txt",
+          "sha256": "cda6ded9e46d75483a88d67f6c7665b8a59083b2f087de25953e74c0643329e0"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "evidence_type": "offline_demo",
+  "source": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "status": "PASS",
+  "commit": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "receipt": {
+    "path": "verification/published/dec02-repaired-pinned/demo-receipt.json",
+    "sha256": "08654ca1a5dcf2a9edf7b2493c326b6a8116a13f8faa81c62590db48ce9a2c25"
+  },
+  "stdout": {
+    "path": "verification/published/dec02-repaired-pinned/demo-stdout.txt",
+    "sha256": "785cc9b9c5eaef5f18783f8f9fb6ab71c52441b732bd3bab279b3b19f79bdaaf"
+  },
+  "stderr": {
+    "path": "verification/published/dec02-repaired-pinned/empty.txt",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "trace": {
+    "path": "verification/published/dec02-repaired-pinned/demo-trace.json.gz",
+    "sha256": "7cc451df3c4965d94f8619d07274e6c9d6d2b229314f4429824b57c99ad8691f",
+    "encoding": "gzip",
+    "decoded_sha256": "abc2e111c5cf33090eb3ee2836c9ac6b0b5d2aff86fdccffe285bfa6972953df"
+  },
+  "html": {
+    "path": "verification/published/dec02-repaired-pinned/demo-report.html",
+    "sha256": "5bec8a80172fa4f8c3a93a30706f7c4ebb9795c0c94b866e485f534a4f74e9d5"
+  },
+  "dependency_observation": {
+    "path": "verification/published/dec02-repaired-pinned/demo-dependencies.json",
+    "sha256": "c30109eb64bf61741304284c05bb96f18f5e5ae11956f3ae05081828a3618736"
+  }
+}

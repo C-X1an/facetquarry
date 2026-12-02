@@ -1,0 +1,15 @@
+fuzz: elapsed: 0s, gathering baseline coverage: 0/2 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 2/2 completed, now fuzzing with 2 workers
+fuzz: elapsed: 3s, execs: 10 (3/sec), new interesting: 1 (total: 3)
+fuzz: elapsed: 6s, execs: 10 (0/sec), new interesting: 1 (total: 3)
+fuzz: elapsed: 9s, execs: 500131 (166826/sec), new interesting: 2 (total: 4)
+fuzz: elapsed: 12s, execs: 500131 (0/sec), new interesting: 2 (total: 4)
+fuzz: elapsed: 15s, execs: 500131 (0/sec), new interesting: 2 (total: 4)
+fuzz: elapsed: 18s, execs: 1032702 (177550/sec), new interesting: 2 (total: 4)
+fuzz: elapsed: 21s, execs: 1032702 (0/sec), new interesting: 2 (total: 4)
+fuzz: elapsed: 24s, execs: 1032702 (0/sec), new interesting: 2 (total: 4)
+fuzz: elapsed: 27s, execs: 1570623 (179421/sec), new interesting: 2 (total: 4)
+fuzz: elapsed: 30s, execs: 1570623 (0/sec), new interesting: 2 (total: 4)
+fuzz: elapsed: 31s, execs: 1570623 (0/sec), new interesting: 2 (total: 4)
+PASS
+ok  	facetquarry/internal/engine	31.013s

@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "evidence_type": "fuzz_campaign",
+  "source": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "status": "PASS",
+  "commit": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "target": "FuzzSnapshot",
+  "receipt": {
+    "path": "verification/published/dec02-repaired-pinned/FuzzSnapshot-receipt.json",
+    "sha256": "2ce335fd4eb08e6bf0011b4be54c47c432d7c87a733d6b0bf6118b64f1e009fa"
+  },
+  "stdout": {
+    "path": "verification/published/dec02-repaired-pinned/FuzzSnapshot-stdout.txt",
+    "sha256": "416e48b5a9efaf81eb0567233eab383d75335fae78b514eb9d353d1f6ad447ac"
+  },
+  "stderr": {
+    "path": "verification/published/dec02-repaired-pinned/empty.txt",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "corpus": {
+    "path": "verification/published/dec02-repaired-pinned/FuzzSnapshot-index.json.gz",
+    "sha256": "d076f5dbdb2055c45e8efe483dbb41de5a107734b38b436a41c3e131f58108fe",
+    "encoding": "gzip",
+    "decoded_sha256": "ed9907bae57a362fced0434ea906c7499de535d53f2ef9688bc38e50f48971be"
+  }
+}

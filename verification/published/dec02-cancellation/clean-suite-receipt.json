@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "evidence_type": "command",
+  "run_id": "20261202T030704Z-0ed2b1823b",
+  "category": "fresh-checkout-commands",
+  "requirements": [
+    "AC-019"
+  ],
+  "commit_before": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "git_status_before": "",
+  "commit": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "git_status": "",
+  "source_before": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "source_after": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "command": [
+    "make",
+    "build",
+    "fmt",
+    "lint",
+    "check",
+    "test",
+    "integration",
+    "demo",
+    "clean"
+  ],
+  "cwd": "/public/.cache/tmp/clean-verify-n55a9zg6/source",
+  "environment": {
+    "system": "Linux",
+    "machine": "x86_64",
+    "versions": {
+      "go": "go version go1.27.3 linux/amd64",
+      "python": "Python 3.14.4",
+      "git": "git version 2.53.0"
+    }
+  },
+  "started_at": "2026-12-02T03:07:04.668540+00:00",
+  "ended_at": "2026-12-02T03:08:22.874765+00:00",
+  "duration_seconds": 78.1697193,
+  "exit_code": 0,
+  "stdout": ".local/evidence/20261202T030704Z-0ed2b1823b/stdout.txt",
+  "stderr": ".local/evidence/20261202T030704Z-0ed2b1823b/stderr.txt",
+  "stdout_sha256": "ac9817350ad03362c108ec1e6ad161ead22dfe6d1c7b3a5961d5dac9431d2dce",
+  "stderr_sha256": "2988e0a79a18f7ed83f85a6d24e564ccbb2f484c12349c6ff67218b72f7f788d",
+  "status": "PASS",
+  "termination_reason": null,
+  "scope": "command only; not whole-product release approval"
+}

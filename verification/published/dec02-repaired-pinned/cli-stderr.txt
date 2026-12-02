@@ -1,0 +1,8 @@
+test_lifecycle_and_host_scope (test_cli.CLI.test_lifecycle_and_host_scope) ... ok
+test_sigterm_interrupts_blocked_stdin (test_cli.CLI.test_sigterm_interrupts_blocked_stdin) ... ok
+test_unknown_command_is_json_error (test_cli.CLI.test_unknown_command_is_json_error) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.043s
+
+OK

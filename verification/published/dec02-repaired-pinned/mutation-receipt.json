@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "evidence_type": "command",
+  "run_id": "20261202T030338Z-bc0da1203a",
+  "category": "reference-mutation",
+  "requirements": [
+    "AC-005",
+    "AC-007",
+    "AC-014"
+  ],
+  "commit_before": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "git_status_before": "",
+  "commit": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "git_status": "",
+  "source_before": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "source_after": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "command": [
+    "python3",
+    "-B",
+    "scripts/mutation.py"
+  ],
+  "cwd": "/public",
+  "environment": {
+    "system": "Linux",
+    "machine": "x86_64",
+    "versions": {
+      "go": "go version go1.27.3 linux/amd64",
+      "python": "Python 3.14.4",
+      "git": "git version 2.53.0"
+    }
+  },
+  "started_at": "2026-12-02T03:03:38.305534+00:00",
+  "ended_at": "2026-12-02T03:03:41.841585+00:00",
+  "duration_seconds": 3.519565958995372,
+  "exit_code": 0,
+  "stdout": ".local/evidence/20261202T030338Z-bc0da1203a/stdout.txt",
+  "stderr": ".local/evidence/20261202T030338Z-bc0da1203a/stderr.txt",
+  "stdout_sha256": "1cc175266d634e635988d27f7bbd25eeda46a9e4ea7fa757368f1b60ee607749",
+  "stderr_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "status": "PASS",
+  "termination_reason": null,
+  "scope": "command only; not whole-product release approval"
+}

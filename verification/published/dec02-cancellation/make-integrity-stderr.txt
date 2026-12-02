@@ -1,0 +1,2 @@
+{"root": "/public", "path": "/public", "state": "started", "files": 0, "directories": 0, "accounted_bytes": 0, "elapsed_seconds": 1.301988959312439e-06}
+{"root": "/public", "path": "/public", "state": "complete", "files": 824, "directories": 107, "accounted_bytes": 15228928, "elapsed_seconds": 0.00232622999465093}

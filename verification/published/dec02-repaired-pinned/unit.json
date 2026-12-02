@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "evidence_type": "go_tests",
+  "source": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
+  "status": "PASS",
+  "commit": "c75f08f70e0d179ba7570e7e832fdc347cae9326",
+  "receipt": {
+    "path": "verification/published/dec02-repaired-pinned/unit-receipt.json",
+    "sha256": "5d954af5a43cdba80d3929e9e96e04cd3207ace3e17321e2d7621ba82ce40181"
+  },
+  "stdout": {
+    "path": "verification/published/dec02-repaired-pinned/unit-stdout.txt.gz",
+    "sha256": "ac4f549b9190cce937548d3696e339044c99304363c0cd5fcc6228755237db83",
+    "encoding": "gzip",
+    "decoded_sha256": "8a7fd28bef49b277b36939d7580017a6892e9980dba32773124550ed8cfa4407"
+  },
+  "stderr": {
+    "path": "verification/published/dec02-repaired-pinned/empty.txt",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

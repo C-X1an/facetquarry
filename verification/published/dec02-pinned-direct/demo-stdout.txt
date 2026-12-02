@@ -1,0 +1,1 @@
+{"status": "PASS", "report": ".local/demo/report.html", "cases": 6, "scope": "real execution and HTML escaping; visual/browser review NOT RUN"}
