@@ -779,6 +779,26 @@
     "verification/published/dec01-preparation-review-secret-scan-stderr.txt",
     "verification/published/dec01-preparation-review-secret-scan-stdout.txt",
     "verification/published/dec01-preparation-review-tree-audit-receipt.json",
-    "verification/published/dec01-preparation-review-tree-audit-stdout.gz"
+    "verification/published/dec01-preparation-review-tree-audit-stdout.gz",
+    "verification/published/dec02-corrected-clean/driver-receipt.json",
+    "verification/published/dec02-corrected-clean/driver-stderr.txt",
+    "verification/published/dec02-corrected-clean/driver-stdout.txt",
+    "verification/published/dec02-corrected-clean/export-audit.json",
+    "verification/published/dec02-corrected-clean/lock-controls.json",
+    "verification/published/dec02-corrected-clean/locks-receipt.json",
+    "verification/published/dec02-corrected-clean/locks-stderr.txt",
+    "verification/published/dec02-corrected-clean/locks-stdout.txt",
+    "verification/published/dec02-corrected-clean/proof.json",
+    "verification/published/dec02-corrected-clean/reviewed-allowlist.json.gz",
+    "verification/published/dec02-corrected-clean/secrets-receipt.json",
+    "verification/published/dec02-corrected-clean/secrets-stderr.txt",
+    "verification/published/dec02-corrected-clean/secrets-stdout.txt",
+    "verification/published/dec02-corrected-clean/suite-receipt.json",
+    "verification/published/dec02-corrected-clean/suite-stderr.txt.gz",
+    "verification/published/dec02-corrected-clean/suite-stdout.txt",
+    "verification/published/dec02-corrected-clean/suite-wrapper-stderr.txt",
+    "verification/published/dec02-corrected-clean/tree-audit-receipt.json",
+    "verification/published/dec02-corrected-clean/tree-audit-stderr.txt",
+    "verification/published/dec02-corrected-clean/tree-audit-stdout.gz"
   ]
 }

@@ -1,0 +1,72 @@
+python3 scripts/bootstrap.py
+{
+  "go": "go version go1.27.3 linux/amd64",
+  "python": "3.14.4",
+  "reference_go": "go1.27.3",
+  "reference_toolchain_matches": true,
+  "qualification": "reference",
+  "network_installs_performed": false
+}
+python3 scripts/disk_guard.py --reserve 2000000000 --filesystem-free-floor 2000000000
+{
+  "limit_bytes": 15000000000,
+  "admission_ceiling_bytes": 12000000000,
+  "inventory": [
+    {
+      "root": "/public",
+      "accounted_bytes": 15015936,
+      "symlinks_not_followed": []
+    }
+  ],
+  "total_attributable_bytes": 15015936,
+  "external_allocation_sha256": null,
+  "reserved_growth_bytes": 2000000000,
+  "admission": "ALLOW",
+  "global_reserved_growth_bytes": 2000000000,
+  "filesystem_free_floor_bytes": 2000000000,
+  "reference_reservation": null,
+  "warning": false,
+  "hard_quota_enforced": false,
+  "caveat": "External app, VM, toolchain and cache allocations must be listed separately. Monitoring does not guarantee a hard cap."
+}
+python3 scripts/clean_verify.py
+{
+  "schema_version": 1,
+  "evidence_type": "fresh_checkout",
+  "clean_checkout": true,
+  "supported_toolchain": true,
+  "source": "af967dc3c4c9eaa24bc77cbccd4e38e663f7a5fd42bdbbf4df8d3df440facfe9",
+  "commit": "d048e2b1a7fa5b093d30e818308975bf43aecb60",
+  "command": [
+    "make",
+    "build",
+    "fmt",
+    "lint",
+    "check",
+    "test",
+    "integration",
+    "demo",
+    "clean"
+  ],
+  "exit_code": 0,
+  "termination_reason": null,
+  "error": null,
+  "retention_errors": [],
+  "terminal_files": {
+    "stdout.txt": [
+      "file",
+      1511,
+      "7150390baf435cf8a4eac3b38b9c63cbe8fbb7518fec16b5ea1acce10166b10a"
+    ],
+    "stderr.txt": [
+      "file",
+      0,
+      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ]
+  },
+  "go": "go version go1.27.3 linux/amd64",
+  "source_unchanged": true,
+  "retained_evidence": ".local/clean-verify/1796178847370091504",
+  "qualification": "fresh committed local checkout with retained nested command receipts; separate supported-toolchain gate still applies",
+  "status": "PASS"
+}

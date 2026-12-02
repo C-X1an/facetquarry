@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "evidence_type": "fresh_checkout",
+  "status": "PASS",
+  "source": "af967dc3c4c9eaa24bc77cbccd4e38e663f7a5fd42bdbbf4df8d3df440facfe9",
+  "commit": "d048e2b1a7fa5b093d30e818308975bf43aecb60",
+  "exit_code": 0,
+  "clean_checkout": true,
+  "supported_toolchain": true,
+  "receipt": {
+    "path": "verification/published/dec02-corrected-clean/driver-receipt.json",
+    "sha256": "b789151b3dac757a0b40f33634514384e73ea0cd420b1d79b65e344548eff72c"
+  },
+  "stdout": {
+    "path": "verification/published/dec02-corrected-clean/driver-stdout.txt",
+    "sha256": "79b5b4ad935a1733410cca596a639fa1dc94c167740eabbf32eb41448c4ea0e9"
+  },
+  "stderr": {
+    "path": "verification/published/dec02-corrected-clean/driver-stderr.txt",
+    "sha256": "3edf7e72cfefc4fc70f0547d7ec2f267056c52ef934da613c526daae26c0a11f"
+  },
+  "checkout": {
+    "receipt": {
+      "path": "verification/published/dec02-corrected-clean/suite-receipt.json",
+      "sha256": "7150390baf435cf8a4eac3b38b9c63cbe8fbb7518fec16b5ea1acce10166b10a"
+    },
+    "stdout": {
+      "path": "verification/published/dec02-corrected-clean/suite-stdout.txt",
+      "sha256": "3625a06ca16199d0aa03d8fdc722db62d1e1608e02c92760454fc03f3351d432"
+    },
+    "stderr": {
+      "path": "verification/published/dec02-corrected-clean/suite-stderr.txt.gz",
+      "sha256": "3166832fe8c490ec03ed706cba352b10bc90ef5b1d286d9981bf41e0845c92e2",
+      "encoding": "gzip",
+      "decoded_sha256": "3a802430a3b5f0b973657515da37b45842d9da1cd9127dd78fd63c90be1fe4fe"
+    },
+    "wrapper_stderr": {
+      "path": "verification/published/dec02-corrected-clean/suite-wrapper-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  }
+}
