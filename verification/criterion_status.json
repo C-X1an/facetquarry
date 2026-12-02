@@ -1,192 +1,159 @@
 {
   "schema_version": 1,
-  "source": "af967dc3c4c9eaa24bc77cbccd4e38e663f7a5fd42bdbbf4df8d3df440facfe9",
+  "source": "5abbee99a5d47c85cdafdb6c76c531bd7a69a278a15e8bd1a9a635c1d153b22e",
   "assessment": "EXPERIMENTAL_NOT_RELEASE_QUALIFIED",
   "supported_toolchain": false,
   "independent_review_complete": false,
   "full_benchmark_complete": false,
   "owner_walkthrough_complete": false,
-  "public_export_audited": true,
-  "fresh_checkout_complete": true,
+  "public_export_audited": false,
+  "fresh_checkout_complete": false,
   "resource_inventory_complete": false,
   "criteria": [
     {
       "id": "AC-001",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-002",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-003",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-004",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-005",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-006",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-007",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-008",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-009",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-010",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-011",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-012",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-013",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-014",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-015",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-016",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-017",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-018",
-      "status": "PASS",
-      "qualification": "Exact committed public source, history and license audit, with zero Gitleaks findings.",
-      "receipts": [
-        {
-          "path": "verification/published/dec02-corrected-clean/export-audit.json",
-          "sha256": "78142054cc187536a7cf6872a11e3abed4215a67cc57fcffaea519904a13cffe",
-          "kind": "export_audit"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
+      "receipts": []
     },
     {
       "id": "AC-019",
-      "status": "PASS",
-      "qualification": "Fresh committed offline Linux checkout completed its pinned full clean suite. Explicit platform skips are retained.",
-      "receipts": [
-        {
-          "path": "verification/published/dec02-corrected-clean/proof.json",
-          "sha256": "93282b0c81828be47f8090dd8aa39b6bb9948c0e7afc63bccbecbd2779e75e46",
-          "kind": "fresh_checkout"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
+      "receipts": []
     },
     {
       "id": "AC-020",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-021",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-022",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-023",
       "status": "NOT RUN",
-      "qualification": "Current typed release evidence is still pending.",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
       "receipts": []
     },
     {
       "id": "AC-024",
-      "status": "PASS",
-      "qualification": "Both scratch lock defects failed and were restored byte for byte.",
-      "receipts": [
-        {
-          "path": "verification/published/dec02-corrected-clean/lock-controls.json",
-          "sha256": "2d27de775ba1437bb0fe28704c918746c29f3965612f909f29d2b042385de564",
-          "kind": "integrity_controls"
-        }
-      ]
+      "status": "NOT RUN",
+      "qualification": "Exact evidence for the cancellation repair is pending.",
+      "receipts": []
     }
   ],
-  "gate_evidence": {
-    "public_export_audited": [
-      {
-        "path": "verification/published/dec02-corrected-clean/export-audit.json",
-        "sha256": "78142054cc187536a7cf6872a11e3abed4215a67cc57fcffaea519904a13cffe",
-        "kind": "export_audit"
-      }
-    ],
-    "fresh_checkout_complete": [
-      {
-        "path": "verification/published/dec02-corrected-clean/proof.json",
-        "sha256": "93282b0c81828be47f8090dd8aa39b6bb9948c0e7afc63bccbecbd2779e75e46",
-        "kind": "fresh_checkout"
-      }
-    ]
-  }
+  "gate_evidence": {}
 }

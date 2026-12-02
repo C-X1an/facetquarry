@@ -28,20 +28,39 @@ func (r contextReader) Read(b []byte) (int, error) {
 	return r.reader.Read(b)
 }
 func input(ctx context.Context, path string, limit int) ([]byte, error) {
-	var r io.Reader = os.Stdin
-	if path != "-" {
-		f, e := os.Open(path)
-		if e != nil {
-			return nil, &engine.Error{Code: "E_IO", Message: "cannot open input"}
+	if path == "-" {
+		type result struct {
+			data []byte
+			err  error
 		}
-		defer f.Close()
-		r = f
-	}
-	b, e := io.ReadAll(io.LimitReader(contextReader{ctx, r}, int64(limit)+1))
-	if e != nil {
-		if ctx.Err() != nil {
+		// An inherited stdin can block until its writer closes. Only the read
+		// runs here, so cancellation can exit the CLI without interrupting work
+		// that publishes output. Process exit releases any pending read.
+		done := make(chan result, 1)
+		go func() {
+			data, err := readInput(ctx, os.Stdin, limit)
+			done <- result{data, err}
+		}()
+		select {
+		case <-ctx.Done():
 			return nil, &engine.Error{Code: "E_CANCELLED", Message: "operation cancelled"}
+		case read := <-done:
+			return read.data, read.err
 		}
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, &engine.Error{Code: "E_IO", Message: "cannot open input"}
+	}
+	defer f.Close()
+	return readInput(ctx, f, limit)
+}
+func readInput(ctx context.Context, r io.Reader, limit int) ([]byte, error) {
+	b, err := io.ReadAll(io.LimitReader(contextReader{ctx, r}, int64(limit)+1))
+	if ctx.Err() != nil {
+		return nil, &engine.Error{Code: "E_CANCELLED", Message: "operation cancelled"}
+	}
+	if err != nil {
 		return nil, &engine.Error{Code: "E_IO", Message: "cannot read input"}
 	}
 	if len(b) > limit {
